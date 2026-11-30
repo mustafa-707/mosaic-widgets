@@ -19,6 +19,16 @@ class NewsWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: android.content.Intent) {
         super.onReceive(context, intent)
+        // The interval alarm carries no widget ids, and super only calls
+        // onUpdate when they are there. Look up the ones that exist now.
+        if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE &&
+            !intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                android.content.ComponentName(context, NewsWidgetProvider::class.java))
+            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            return
+        }
         if (intent.action == mosaicToggleAction) {
             // MToggleAction: flip the stored bool and redraw. Entirely on-device,
             // so it works with the app closed.

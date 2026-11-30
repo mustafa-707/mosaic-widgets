@@ -229,6 +229,7 @@ widgets:
     description: Latest headline.     # optional — picker subtitle
     push: false                       # optional — WidgetKit push updates, iOS 26+
     ios: { families: [systemMedium, accessoryRectangular] }   # optional; accessory* = lock screen, iOS 16+
+    # ios: { enabled: false }       # instead: generate this widget for Android only
     # `android:` is optional and inert — min_sdk/sizes are reserved and change
     # nothing. Grid footprint comes from MosaicDefinition(width:, height:).
 live_activities:

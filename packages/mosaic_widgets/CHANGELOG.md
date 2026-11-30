@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.3 - 2026-11-30
+### Added
+- `ios: { enabled: false }` in `mosaic.yaml` keeps a widget Android-only, for
+  shapes iOS already covers with a widget family.
+- Android: the widget info XML sets `targetCellWidth` and `targetCellHeight` from
+  the definition size, so Android 12+ places it at that grid size.
+
+### Fixed
+- Android: a widget with a `compactRoot` could not be resized down far enough to
+  show it. It can now be resized to 110dp.
+- Android: flexible and stretched children did not fill their slot.
+- Android: the `updateInterval` alarm arrived without widget ids and redrew
+  nothing.
+- Android: a bound timer with no future target showed the seconds since the last
+  redraw. It now reads `00:00`.
+- iOS: with an `MAdaptive` root, the background did not fill the widget.
+
 ## 0.5.2 - 2026-11-26
 ### Fixed
 - iOS: a widget with network images could stay on its placeholder for good. The

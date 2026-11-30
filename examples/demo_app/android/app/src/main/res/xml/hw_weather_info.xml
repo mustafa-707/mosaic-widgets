@@ -3,6 +3,8 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="143dp"
     android:minHeight="143dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/hw_weather"
      android:previewLayout="@layout/hw_weather" android:description="@string/mosaic_desc_weather"

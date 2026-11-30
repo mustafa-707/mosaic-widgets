@@ -27,10 +27,13 @@ struct NewsWidgetProvider: TimelineProvider {
             // Network images: download after the refresh, so a URL that arrived
             // in this same pass is fetched immediately rather than one timeline
             // later. Cached URLs cost nothing.
-            await MosaicImageCache.prefetch([mosaicStr(loadData()["news_image"])].compactMap { $0 })
+            let imagesReady = await MosaicImageCache.prefetch([mosaicStr(loadData()["news_image"])].compactMap { $0 })
             let entry = NewsWidgetEntry(date: Date(), data: loadData())
 
-                        let nextUpdate = Calendar.current.date(byAdding: .second, value: 900, to: Date())!
+            // A picture that did not arrive in time asks for another pass in a
+            // minute rather than waiting out the whole interval with a placeholder.
+                        let interval: TimeInterval = 900
+            let nextUpdate = Date().addingTimeInterval(imagesReady ? interval : min(interval, 60))
             let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
             
 
@@ -75,7 +78,7 @@ struct NewsWidgetView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
 Group {
     if let _img = MosaicImageCache.cached(mosaicStr(entry.data["news_image"])) {
-        Image(mosaic: _img).resizable().mosaicAccentedRendering("fullColor").aspectRatio(contentMode: .fill).clipShape(RoundedRectangle(cornerRadius: 16.0))
+        Color.clear.overlay(Image(mosaic: _img).resizable().mosaicAccentedRendering("fullColor").aspectRatio(contentMode: .fill)).clipped().clipShape(RoundedRectangle(cornerRadius: 16.0))
     } else {
         Color(red: 0.11764705882352941, green: 0.1607843137254902, blue: 0.23137254901960785, opacity: 1.0).clipShape(RoundedRectangle(cornerRadius: 16.0))
     }

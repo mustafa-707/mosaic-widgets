@@ -27,10 +27,14 @@ struct WeatherProvider: TimelineProvider {
             // Network images: download after the refresh, so a URL that arrived
             // in this same pass is fetched immediately rather than one timeline
             // later. Cached URLs cost nothing.
-            await MosaicImageCache.prefetch([])
+            let imagesReady = await MosaicImageCache.prefetch([])
             let entry = WeatherEntry(date: Date(), data: loadData())
 
-                        let timeline = Timeline(entries: [entry], policy: .atEnd)
+            // A picture that did not arrive in time asks for another pass in a
+            // minute rather than waiting out the whole interval with a placeholder.
+                        let timeline = Timeline(
+                entries: [entry],
+                policy: imagesReady ? .atEnd : .after(Date().addingTimeInterval(60)))
             
 
             completion(timeline)

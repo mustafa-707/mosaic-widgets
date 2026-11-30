@@ -27,10 +27,13 @@ struct TasksProvider: TimelineProvider {
             // Network images: download after the refresh, so a URL that arrived
             // in this same pass is fetched immediately rather than one timeline
             // later. Cached URLs cost nothing.
-            await MosaicImageCache.prefetch([])
+            let imagesReady = await MosaicImageCache.prefetch([])
             let entry = TasksEntry(date: Date(), data: loadData())
 
-                        let nextUpdate = Calendar.current.date(byAdding: .second, value: 1800, to: Date())!
+            // A picture that did not arrive in time asks for another pass in a
+            // minute rather than waiting out the whole interval with a placeholder.
+                        let interval: TimeInterval = 1800
+            let nextUpdate = Date().addingTimeInterval(imagesReady ? interval : min(interval, 60))
             let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
             
 

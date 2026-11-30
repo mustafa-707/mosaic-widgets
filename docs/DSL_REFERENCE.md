@@ -90,6 +90,7 @@ widgets:
 the directory your existing entries already use.
 
 - **`ios: { families: [...] }`** — optional; defaults to `[systemSmall, systemMedium]`.
+- **`ios: { enabled: false }`** — optional; defaults to `true`. `false` generates the widget for Android only, for example a small-size widget that iOS already offers as a family of another widget.
 - **`android: { min_sdk, sizes }`** — optional and **inert**. Both keys are reserved and change nothing in the output: a widget's grid footprint comes from `MosaicDefinition(width:, height:)` and its resize behaviour from `resizeMode`. They are still accepted so existing configs keep working.
 
 ## Core Components
