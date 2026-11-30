@@ -95,11 +95,13 @@ class RowHandler extends AndroidNodeHandler {
       mainAxis,
       crossAxis,
     );
-    var rendered = children
-        .map((c) => context.nodeToXml(
-            c, usedBinds, visibilityKeys, timers, buttons,
-            isInsideLinearLayout: true, isVertical: false))
-        .toList();
+    final outerStretch = context.stretchedRow;
+    var rendered = children.map((c) {
+      context.stretchedRow = crossAxis == 'stretch';
+      return context.nodeToXml(c, usedBinds, visibilityKeys, timers, buttons,
+          isInsideLinearLayout: true, isVertical: false);
+    }).toList();
+    context.stretchedRow = outerStretch;
     if (crossAxis == 'stretch') {
       rendered = rendered.map((c) => _applyCrossAxisStretch(c, false)).toList();
     }
@@ -108,7 +110,9 @@ class RowHandler extends AndroidNodeHandler {
       isInsideLinearLayout: isInsideLinearLayout,
       parentIsVertical: isVertical,
     );
-    // A row never fills height: it sizes to its tallest child. When the parent
+    // A stretched row that owns its parent's box takes all of it, as on iOS:
+    // wrapping would leave its children nothing to stretch to. Otherwise a row
+    // sizes to its tallest child. When the parent
     // is a FrameLayout (a container, a button, a stack) that is taller, the
     // default top|start would pin the row to the top — while the same widget
     // centres on iOS, because SwiftUI centres an HStack in an infinite frame.
@@ -120,7 +124,7 @@ class RowHandler extends AndroidNodeHandler {
     return '''
 <LinearLayout
     android:layout_width="${size.width}"
-    android:layout_height="wrap_content"$selfGravity
+    android:layout_height="${!isInsideLinearLayout && crossAxis == 'stretch' ? 'match_parent' : 'wrap_content'}"$selfGravity
     android:orientation="horizontal"
     android:gravity="$gravity">
     ${withSpacers.join('\n')}
@@ -474,9 +478,14 @@ class ContainerHandler extends AndroidNodeHandler {
     // Consume the root-fill flag so only the outermost container expands.
     final isRootContainer = context.fillRoot;
     context.fillRoot = false;
-    final fallbackSize = isRootContainer ? 'match_parent' : 'wrap_content';
-    final width = widthVal != null ? '${widthVal}dp' : fallbackSize;
-    final height = heightVal != null ? '${heightVal}dp' : fallbackSize;
+    final slot = context.slotFill;
+    context.slotFill = null;
+    String fallbackSize(bool? fills) =>
+        isRootContainer || fills == true ? 'match_parent' : 'wrap_content';
+    final width =
+        widthVal != null ? '${widthVal}dp' : fallbackSize(slot?.width);
+    final height =
+        heightVal != null ? '${heightVal}dp' : fallbackSize(slot?.height);
 
     final margin = node.data['margin'];
     String marginAttr = '';

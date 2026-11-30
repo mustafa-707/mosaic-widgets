@@ -434,10 +434,19 @@ class MosaicAndroidWidgetConfig {
 class MosaicIosWidgetConfig {
   /// The WidgetKit families supported by this widget
   /// (e.g. `['systemSmall', 'systemMedium', 'systemLarge']`).
+  @JsonKey(defaultValue: <String>[])
   final List<String> families;
 
+  /// Whether the widget is generated for iOS at all.
+  ///
+  /// `false` makes it Android-only. Use it for a separate small entry in the
+  /// Android widget picker, which iOS does not need because one WidgetKit
+  /// widget already offers every family.
+  @JsonKey(defaultValue: true)
+  final bool enabled;
+
   /// Creates a [MosaicIosWidgetConfig].
-  MosaicIosWidgetConfig({required this.families});
+  MosaicIosWidgetConfig({this.families = const [], this.enabled = true});
 
   /// The families used when a widget declares no `ios:` block: the two
   /// home-screen sizes every widget can render at.

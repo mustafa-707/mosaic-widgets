@@ -393,6 +393,14 @@ class AndroidGenerator {
   /// narrow capsule instead of covering the widget.
   bool fillRoot = false;
 
+  /// The axes a flexible slot sizes, set while emitting its child so that the
+  /// container there fills them, as it does on iOS. Consumed like [fillRoot].
+  ({bool width, bool height})? slotFill;
+
+  /// Whether the Row being emitted stretches its children, which gives a
+  /// flexible slot in it a height to fill.
+  bool stretchedRow = false;
+
   /// Every list discovered across ALL definitions, keyed by [idKey] (which is
   /// unique because the item layout name embeds the widget name). The shared
   /// RemoteViewsService dispatches on the `hw_list_key` intent extra to select
@@ -991,6 +999,19 @@ $body
     final minHeight = (def.height * 72) - 1;
     String mode = def.resizeMode;
     if (mode == 'both') mode = 'horizontal|vertical';
+
+    // Without these the launcher cannot shrink a widget below its declared
+    // size, so a compact tree could never be shown. 110dp is two cells. Only
+    // widgets that ship a compact tree get them: the root is not drawn to fit.
+    final minResize = StringBuffer();
+    if (def.compactRoot != null) {
+      if (mode.contains('horizontal') && minWidth > 110) {
+        minResize.write('\n    android:minResizeWidth="110dp"');
+      }
+      if (mode.contains('vertical') && minHeight > 110) {
+        minResize.write('\n    android:minResizeHeight="110dp"');
+      }
+    }
     final resizeMode = mode != 'none' ? ' android:resizeMode="$mode"' : '';
     final preview = def.previewImage != null
         ? ' android:previewImage="@drawable/${def.previewImage}"'
@@ -1026,7 +1047,9 @@ $body
 $xmlSentinel
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="${minWidth}dp"
-    android:minHeight="${minHeight}dp"
+    android:minHeight="${minHeight}dp"$minResize
+    android:targetCellWidth="${def.width}"
+    android:targetCellHeight="${def.height}"
     android:updatePeriodMillis="$period"
     android:initialLayout="@layout/$layoutRes"
     $resizeMode$previewLayout$description

@@ -105,11 +105,13 @@ void main() {
         contains('views.setChronometer(R.id.hw_timer_0, '
             'android.os.SystemClock.elapsedRealtime() + (epoch0 - System.currentTimeMillis()), null, true)'));
     expect(kt, contains('setChronometerCountDown(R.id.hw_timer_0, true)'));
-    // Missing / past: a stopped chronometer at zero.
+    // Missing / past: a literal format pins the text. A stopped chronometer
+    // still measures from its base when the launcher applies the views, so
+    // without one it reads the seconds elapsed since the redraw.
     expect(
         kt,
         contains('views.setChronometer(R.id.hw_timer_0, '
-            'android.os.SystemClock.elapsedRealtime(), null, false)'));
+            'android.os.SystemClock.elapsedRealtime(), "00:00", false)'));
     expect(kt, isNot(contains('target0')));
   });
 

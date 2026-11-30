@@ -429,10 +429,12 @@ class VisibilityHandler extends AndroidNodeHandler {
     // reaches; without restoring it the shown branch filled the cell and the
     // hidden one sized to its content, so toggling visibly resized the widget.
     final fillRootForBranches = context.fillRoot;
+    final slotFillForBranches = context.slotFill;
     final shown = context.nodeToXml(
         child, usedBinds, visibilityKeys, timers, buttons,
         isInsideLinearLayout: false);
     context.fillRoot = fillRootForBranches;
+    context.slotFill = slotFillForBranches;
     final hidden = context.nodeToXml(
         replacement, usedBinds, visibilityKeys, timers, buttons,
         isInsideLinearLayout: false);
@@ -1127,11 +1129,19 @@ class FlexibleHandler extends AndroidNodeHandler {
     );
     final width = isVertical ? cross.width : '0dp';
     final height = isVertical ? '0dp' : cross.height;
+    if (child.type == 'HWContainer' || child.type == 'HWVisibility') {
+      context.slotFill =
+          (width: true, height: isVertical || context.stretchedRow);
+    }
+    final inner = context.nodeToXml(
+        child, usedBinds, visibilityKeys, timers, buttons,
+        isInsideLinearLayout: false);
+    context.slotFill = null;
     return '''
 <FrameLayout
     android:layout_width="$width" android:layout_height="$height"
     android:layout_weight="$flex">
-    ${context.nodeToXml(child, usedBinds, visibilityKeys, timers, buttons, isInsideLinearLayout: false)}
+    $inner
 </FrameLayout>''';
   }
 }

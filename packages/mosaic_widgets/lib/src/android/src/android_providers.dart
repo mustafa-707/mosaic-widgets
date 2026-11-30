@@ -84,7 +84,9 @@ extension AndroidProviderEmitters on AndroidGenerator {
         // Target pushed by the app as epoch milliseconds. Recomputed against the
         // elapsedRealtime clock on every update, so the countdown stays right
         // however long the widget has been on screen. Missing or already-past
-        // (count-down) leaves a stopped chronometer reading 00:00.
+        // (count-down) leaves a stopped chronometer reading 00:00. The literal
+        // format is what holds it there: a stopped chronometer still measures
+        // from its base whenever the launcher applies the views.
         final lit = kotlinEscape(targetEpoch.substring('bind:'.length));
         final live = countDown
             ? 'epoch$id > System.currentTimeMillis()'
@@ -95,7 +97,7 @@ extension AndroidProviderEmitters on AndroidGenerator {
             views.setChronometer(R.id.hw_timer_$id, android.os.SystemClock.elapsedRealtime() + (epoch$id - System.currentTimeMillis()), null, true)
             views.setChronometerCountDown(R.id.hw_timer_$id, $countDown)
         } else {
-            views.setChronometer(R.id.hw_timer_$id, android.os.SystemClock.elapsedRealtime(), null, false)
+            views.setChronometer(R.id.hw_timer_$id, android.os.SystemClock.elapsedRealtime(), "00:00", false)
             views.setChronometerCountDown(R.id.hw_timer_$id, false)
         }
       ''';
@@ -508,7 +510,18 @@ class $className : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: android.content.Intent) {
         super.onReceive(context, intent)
-$refreshReceive        if (intent.action == mosaicToggleAction) {
+$refreshReceive${def.updateInterval != null ? '''
+        // The interval alarm carries no widget ids, and super only calls
+        // onUpdate when they are there. Look up the ones that exist now.
+        if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE &&
+            !intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                android.content.ComponentName(context, $className::class.java))
+            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            return
+        }
+''' : ''}        if (intent.action == mosaicToggleAction) {
             // MToggleAction: flip the stored bool and redraw. Entirely on-device,
             // so it works with the app closed.
             val key = intent.getStringExtra("toggleKey")

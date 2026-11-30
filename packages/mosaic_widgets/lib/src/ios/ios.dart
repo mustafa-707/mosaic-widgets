@@ -53,6 +53,10 @@ class IosGenerator {
   /// this the background hugged the content and the system's default widget
   /// background showed through as a light gutter around it.
   String renderRoot(IRNode root) {
+    final branch = root.data['ios'];
+    if (root.type == 'HWAdaptive' && branch is Map) {
+      return renderRoot(IRNode.fromJson(branch.cast<String, dynamic>()));
+    }
     if (root.type == 'HWContainer') {
       fillRoot = true;
       final swift = nodeToSwiftUI(root);
@@ -65,10 +69,14 @@ class IosGenerator {
 
   IosGenerator({
     required this.config,
-    required this.definitions,
+    required List<IRDefinition> definitions,
     this.liveActivities = const [],
     this.controls = const [],
-  }) {
+  }) : definitions = definitions
+            .where((def) => config.widgets
+                .where((w) => w.name == def.name)
+                .every((w) => w.ios.enabled))
+            .toList() {
     _registerHandlers();
   }
 

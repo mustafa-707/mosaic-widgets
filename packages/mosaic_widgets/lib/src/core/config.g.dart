@@ -174,12 +174,16 @@ Map<String, dynamic> _$MosaicAndroidWidgetConfigToJson(
 MosaicIosWidgetConfig _$MosaicIosWidgetConfigFromJson(
         Map<String, dynamic> json) =>
     MosaicIosWidgetConfig(
-      families:
-          (json['families'] as List<dynamic>).map((e) => e as String).toList(),
+      families: (json['families'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          [],
+      enabled: json['enabled'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$MosaicIosWidgetConfigToJson(
         MosaicIosWidgetConfig instance) =>
     <String, dynamic>{
       'families': instance.families,
+      'enabled': instance.enabled,
     };
