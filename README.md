@@ -35,7 +35,7 @@ MosaicDefinition buildNews() => MosaicDefinition(
 ```yaml
 # pubspec.yaml
 dependencies:
-  mosaic_widgets: ^0.5.3
+  mosaic_widgets: ^0.6.0
 ```
 
 ```bash
@@ -58,6 +58,10 @@ await MosaicBridge.refreshAll();
 One-time native wiring (an Xcode Widget Extension target, one line in your
 `AppDelegate` / `MainActivity`) is in [iOS Setup](docs/IOS_SETUP.md) and
 [Android Setup](docs/ANDROID_SETUP.md). `doctor` tells you exactly what is missing.
+
+To refresh on every app resume, call `MosaicBridge.attachLifecycle()` once at
+startup. Server pushes, `updateInterval` and what each OS really allows are in
+[Keeping widgets fresh](docs/UPDATES.md).
 
 ## What you get
 
@@ -91,7 +95,8 @@ documented with its limits rather than failing quietly.
 
 **[DSL Reference](docs/DSL_REFERENCE.md)** — every node, with its platform notes
 · **[iOS Setup](docs/IOS_SETUP.md)** · **[Android Setup](docs/ANDROID_SETUP.md)**
-· **[Live Activities](docs/LIVE_ACTIVITIES.md)** · **[Roadmap](docs/ROADMAP.md)**
+· **[Keeping widgets fresh](docs/UPDATES.md)** · **[Live Activities](docs/LIVE_ACTIVITIES.md)**
+· **[Roadmap](docs/ROADMAP.md)**
 
 A runnable app using every feature lives in [`examples/demo_app`](examples/demo_app).
 

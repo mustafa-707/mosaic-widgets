@@ -6,16 +6,43 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:mosaic_widgets/src/core/core.dart';
 import '../fixes.dart';
+import '../update_interval_check.dart';
 import '../validate.dart';
 import 'build_command.dart' show resolveConfigFile;
 
+/// Executes the widget definitions named by [config] in the project at
+/// [projectRoot] and returns their IR, as `build` does.
+typedef WidgetDefinitionsLoader = Future<List<IRDefinition>> Function(
+  MosaicConfig config,
+  String projectRoot,
+);
+
+/// Runs each widget entry through [WidgetRunner] in a child Dart process.
+Future<List<IRDefinition>> runWidgetDefinitions(
+  MosaicConfig config,
+  String projectRoot,
+) async {
+  final ir =
+      await WidgetRunner(config: config, projectRoot: projectRoot).runAll();
+  return ir.widgets.map(IRDefinition.fromJson).toList();
+}
+
+/// `mosaic doctor`: reports on the project's configuration, native wiring and
+/// widget update intervals, optionally repairing what it can with `--fix`.
 class DoctorCommand extends Command {
   @override
   final name = 'doctor';
   @override
   final description = 'Validates the project setup and configuration.';
 
-  DoctorCommand() {
+  /// Produces the widget IR the update-interval check inspects.
+  final WidgetDefinitionsLoader _loadDefinitions;
+
+  /// Creates the command. [loadDefinitions] defaults to executing the real
+  /// widget entries via [runWidgetDefinitions].
+  DoctorCommand({
+    WidgetDefinitionsLoader loadDefinitions = runWidgetDefinitions,
+  }) : _loadDefinitions = loadDefinitions {
     argParser.addFlag(
       'fix',
       negatable: false,
@@ -111,6 +138,25 @@ class DoctorCommand extends Command {
       }
     } catch (_) {
       // Config errors are already reported above.
+    }
+
+    // Needs the widget IR, so the definitions are executed as `build` would.
+    print('Checking update intervals...');
+    try {
+      final config = MosaicConfig.fromYaml(await configFile.readAsString());
+      final definitions =
+          await _loadDefinitions(config, Directory.current.path);
+      final problems =
+          validateProjectUpdateIntervals(definitions, Directory.current.path);
+      if (problems.isEmpty) {
+        print('✓ Update intervals are within what each platform honours.');
+      }
+      for (final problem in problems) {
+        print('! ${problem.message}');
+      }
+    } catch (e) {
+      print('! Update intervals not checked: the widget definitions could not '
+          'be executed: $e');
     }
 
     print('Doctor check complete.');

@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.6.0 - 2026-12-09
+### Breaking
+- Android: the generated `HomeWidgetBridgeHelper` is replaced by `MosaicWidgets`
+  (in `mosaic_generated/MosaicWidgets.kt`). `mosaic build` deletes a generated
+  `HomeWidgetBridgeHelper.kt` (one carrying the generated marker); host code that
+  called it must call `MosaicWidgets.refresh` / `refreshAll` instead.
+- `MosaicBridge.refresh(name)` with a name that is not declared now fails with
+  `PlatformException(code: 'UNKNOWN_WIDGET')` on Android and iOS instead of
+  doing nothing (iOS: run `mosaic build` to regenerate `MosaicPlugin.swift`).
+  Native `MosaicWidgets.refresh` on Android throws `IllegalArgumentException`.
+- `MosaicBridge.refresh` and `refreshAll` throw
+  `MosaicBridgeUnavailableException` instead of `MissingPluginException` when
+  the `mosaic_bridge` channel has no native handler, as in an Android background
+  isolate (`FirebaseMessaging.onBackgroundMessage`). Its `cause` is the original
+  exception and its message points to `MosaicWidgets.refreshAll(context)`.
+
+### Added
+- `MosaicBridge.attachLifecycle()` returns a `MosaicLifecycleSync`. It calls
+  `refreshAll()` on attach and on every resume, at most once per `minInterval`
+  (default 1 minute), and can deliver `widgetPushTokens()` to
+  `onWidgetPushTokens` whenever they change. Errors go to `onError` or
+  `FlutterError.reportError`. `detach()` stops it; attaching again replaces it.
+- Android: `MosaicWidgets.refreshAll(context)`, `refresh(context, name)` and
+  `widgetNames` redraw widgets from native code with only a `Context`, for a
+  `FirebaseMessagingService` handling server pushes while the app is closed.
+- `mosaic build` and `mosaic doctor` warn (without failing) about an
+  `updateInterval` under 15 minutes, once per platform folder in the project.
+- `docs/UPDATES.md` ("Keeping widgets fresh"): push, scheduled and on-resume
+  updates per platform, their limits, and how to test them.
+- `scripts/drift_check.sh` runs the package, demo app, iOS and fresh-project
+  checks against a chosen Flutter version without touching `.fvmrc`.
+
+### Changed
+- Android: the `updateInterval` alarm now delivers its own action on the
+  elapsed-time clock instead of an `ACTION_APPWIDGET_UPDATE` without widget ids
+  on the wall clock. It is raised to at least 15 minutes, re-armed on each widget update when it
+  was lost to a reboot or force stop or the interval changed, and cancelled with
+  the last widget. Intervals of 30 minutes or more arm no alarm and use
+  `updatePeriodMillis` alone. The alarm 0.5.3 and earlier armed is cancelled.
+
+### Fixed
+- iOS: widgets with `params` (AppIntentConfiguration) now run their `refresh:`
+  sources, prefetch network images (including URLs bound to a configured param)
+  and retry in a minute when an image is missing, like static widgets.
+
 ## 0.5.3 - 2026-11-30
 ### Added
 - `ios: { enabled: false }` in `mosaic.yaml` keeps a widget Android-only, for

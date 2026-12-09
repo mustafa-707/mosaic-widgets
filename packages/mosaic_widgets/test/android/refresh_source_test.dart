@@ -118,7 +118,7 @@ void main() {
       // the request to reveal the spinner.
       final branch =
           kt.substring(kt.indexOf('intent.action == mosaicCallbackAction'));
-      expect(branch.lastIndexOf('HomeWidgetBridgeHelper.refreshAll(context)'),
+      expect(branch.lastIndexOf('MosaicWidgets.refreshAll(context)'),
           greaterThan(branch.indexOf('MosaicRefreshSources.run')));
     });
   });

@@ -15,6 +15,7 @@ class CryptoWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
+        MosaicPeriodicUpdates.cancel(context, CryptoWidgetProvider::class.java)
     }
 
     override fun onReceive(context: Context, intent: android.content.Intent) {
@@ -28,7 +29,7 @@ class CryptoWidgetProvider : AppWidgetProvider() {
                 // to bindings immediately.
                 val prefs = context.getSharedPreferences("widget_data", Context.MODE_PRIVATE)
                 prefs.edit().putBoolean(key, !MosaicData.resolveBool(context, key)).apply()
-                HomeWidgetBridgeHelper.refreshAll(context)
+                MosaicWidgets.refreshAll(context)
             }
             return
         }
@@ -43,22 +44,17 @@ class CryptoWidgetProvider : AppWidgetProvider() {
             // MActivityIndicator bound to `mosaic_refreshing` appears while the
             // request is in flight, then clear it and redraw with the result.
             MosaicRefreshSources.setRefreshing(context, true)
-            HomeWidgetBridgeHelper.refreshAll(context)
+            MosaicWidgets.refreshAll(context)
             Thread {
                 try {
                     MosaicRefreshSources.run(context, callbackName)
                 } finally {
                     MosaicRefreshSources.setRefreshing(context, false)
-                    HomeWidgetBridgeHelper.refreshAll(context)
+                    MosaicWidgets.refreshAll(context)
                     pending.finish()
                 }
             }.start()
         }
-    }
-
-    override fun onEnabled(context: Context) {
-        super.onEnabled(context)
-        
     }
 
     /// Inflates [layoutRes] and applies every update this widget declares.
@@ -71,7 +67,7 @@ class CryptoWidgetProvider : AppWidgetProvider() {
 
         views.setTextViewText(R.id.hw_text_btc_price, MosaicData.formatValue(MosaicData.resolveString(context, "btc_price", "64000"), "currency", "USD"))
         views.setTextViewText(R.id.hw_text_btc_change, MosaicData.formatValue(MosaicData.resolveString(context, "btc_change", "--"), "signedPercent"))
-                val target0 = 1796038228875L
+                val target0 = 1796810653187L
         val offset0 = target0 - System.currentTimeMillis()
         views.setChronometer(R.id.hw_timer_0, android.os.SystemClock.elapsedRealtime() + offset0, null, true)
         views.setChronometerCountDown(R.id.hw_timer_0, false)

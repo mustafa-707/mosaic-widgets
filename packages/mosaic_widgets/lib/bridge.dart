@@ -6,6 +6,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'src/bridge/bridge_unavailable.dart';
+import 'src/bridge/lifecycle_sync.dart';
+
+export 'src/bridge/bridge_unavailable.dart'
+    show MosaicBridgeUnavailableException;
+export 'src/bridge/lifecycle_sync.dart';
+
 // ─── Live Activity types ───────────────────────────────────────────────────
 
 /// Controls when the Live Activity UI is dismissed after [MosaicLiveActivities.end] is called.
@@ -545,18 +552,45 @@ class MosaicBridge {
     }
   }
 
-  /// Triggers a refresh of all home widgets.
-  static Future<void> refreshAll() async {
-    await _channel.invokeMethod('refreshAll', {'appGroupId': _appGroupId});
-  }
+  /// Syncs home widgets now and each time the app returns to the foreground.
+  ///
+  /// Calls [refreshAll] (at most once per [minInterval]) and, when
+  /// [onWidgetPushTokens] is given, delivers [widgetPushTokens] whenever they
+  /// change. Errors go to [onError], or to [FlutterError.reportError] when it
+  /// is null. Attaching again replaces the previous sync; call
+  /// [MosaicLifecycleSync.detach] on the result to stop.
+  static MosaicLifecycleSync attachLifecycle({
+    bool refreshOnResume = true,
+    Duration minInterval = const Duration(minutes: 1),
+    MosaicPushTokensHandler? onWidgetPushTokens,
+    MosaicLifecycleErrorHandler? onError,
+  }) =>
+      MosaicLifecycleSync.attach(
+        refreshOnResume: refreshOnResume,
+        minInterval: minInterval,
+        onWidgetPushTokens: onWidgetPushTokens,
+        onError: onError,
+      );
 
-  /// Triggers a refresh of a specific home widget.
-  static Future<void> refresh(String widgetName) async {
-    await _channel.invokeMethod('refresh', {
-      'widgetName': widgetName,
-      'appGroupId': _appGroupId,
-    });
-  }
+  /// Triggers a refresh of all home widgets.
+  ///
+  /// Throws [MosaicBridgeUnavailableException] when the `mosaic_bridge`
+  /// channel has no native handler in this isolate, as in an Android
+  /// background isolate (see that class for the native alternative).
+  static Future<void> refreshAll() => guardBridgeAvailable('refreshAll',
+      () => _channel.invokeMethod('refreshAll', {'appGroupId': _appGroupId}));
+
+  /// Triggers a refresh of the home widget declared as [widgetName].
+  ///
+  /// Throws a [PlatformException] with code `UNKNOWN_WIDGET` on Android and
+  /// iOS when no widget has that name, and [MosaicBridgeUnavailableException]
+  /// when the `mosaic_bridge` channel has no native handler in this isolate.
+  static Future<void> refresh(String widgetName) => guardBridgeAvailable(
+      'refresh',
+      () => _channel.invokeMethod('refresh', {
+            'widgetName': widgetName,
+            'appGroupId': _appGroupId,
+          }));
 
   /// The APNs push tokens WidgetKit issued for widgets declaring `push: true`,
   /// keyed by widget name.

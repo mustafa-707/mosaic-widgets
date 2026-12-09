@@ -52,8 +52,8 @@ void main() {
     expect(kt, contains('Thread {'));
     expect(kt, contains('MosaicRefreshSources.cacheImage(context,'));
     final download = kt.indexOf('cacheImage(context,');
-    expect(kt.substring(download),
-        contains('HomeWidgetBridgeHelper.refreshAll(context)'));
+    expect(
+        kt.substring(download), contains('MosaicWidgets.refreshAll(context)'));
   });
 
   test('a bound url resolves from stored data, so a refreshed url is used',

@@ -54,8 +54,21 @@ struct CryptoWidgetProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: CryptoWidgetConfigIntent, in context: Context) async -> Timeline<CryptoWidgetEntry> {
+        // Same fetch, image prefetch and retry policy as a static widget, so a
+        // configured widget refreshes on push, schedule and app reloads alike.
+        await MosaicRefreshSources.run(keys: ["btc_change", "btc_price", "btc_series", "global_url"])
+        // Network images: download after the refresh, so a URL that arrived in this
+        // same pass is fetched immediately rather than one timeline later. Cached URLs
+        // cost nothing.
+        let imagesReady = await MosaicImageCache.prefetch([])
         let entry = CryptoWidgetEntry(date: Date(), data: mergedData(configuration))
-        return Timeline(entries: [entry], policy: .atEnd)
+
+        // A picture that did not arrive in time asks for another pass in a minute
+        // rather than waiting out the whole interval with a placeholder.
+        let timeline = Timeline(
+            entries: [entry],
+            policy: imagesReady ? .atEnd : .after(Date().addingTimeInterval(60)))
+        return timeline
     }
 
     // The App Group container path, used to resolve relative image file paths.
@@ -188,9 +201,9 @@ HStack(alignment: .center, spacing: 0) {
     Text("LIVE: ").bold().foregroundColor(Color(red: 0.5764705882352941, green: 0.7725490196078432, blue: 0.9921568627450981, opacity: 1.0)).font(.system(size: 8.0)).dynamicTypeSize(.large)
 Group {
     if #available(iOS 16.0, *) {
-        Text(timerInterval: Date(timeIntervalSince1970: 1796038228.875)...Date.distantFuture, countsDown: false)
+        Text(timerInterval: Date(timeIntervalSince1970: 1796810653.187)...Date.distantFuture, countsDown: false)
     } else {
-        Text(Date(timeIntervalSince1970: 1796038228.875), style: .timer)
+        Text(Date(timeIntervalSince1970: 1796810653.187), style: .timer)
     }
 }.foregroundColor(Color(red: 1.0, green: 1.0, blue: 1.0, opacity: 1.0)).font(.system(size: 8.0)).monospacedDigit()
 }

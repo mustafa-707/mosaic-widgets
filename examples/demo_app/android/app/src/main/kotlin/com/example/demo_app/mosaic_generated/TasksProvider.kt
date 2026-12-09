@@ -15,20 +15,11 @@ class TasksProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
+        MosaicPeriodicUpdates.cancel(context, TasksProvider::class.java)
     }
 
     override fun onReceive(context: Context, intent: android.content.Intent) {
         super.onReceive(context, intent)
-        // The interval alarm carries no widget ids, and super only calls
-        // onUpdate when they are there. Look up the ones that exist now.
-        if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE &&
-            !intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                android.content.ComponentName(context, TasksProvider::class.java))
-            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
-            return
-        }
         if (intent.action == mosaicToggleAction) {
             // MToggleAction: flip the stored bool and redraw. Entirely on-device,
             // so it works with the app closed.
@@ -38,7 +29,7 @@ class TasksProvider : AppWidgetProvider() {
                 // to bindings immediately.
                 val prefs = context.getSharedPreferences("widget_data", Context.MODE_PRIVATE)
                 prefs.edit().putBoolean(key, !MosaicData.resolveBool(context, key)).apply()
-                HomeWidgetBridgeHelper.refreshAll(context)
+                MosaicWidgets.refreshAll(context)
             }
             return
         }
@@ -53,42 +44,17 @@ class TasksProvider : AppWidgetProvider() {
             // MActivityIndicator bound to `mosaic_refreshing` appears while the
             // request is in flight, then clear it and redraw with the result.
             MosaicRefreshSources.setRefreshing(context, true)
-            HomeWidgetBridgeHelper.refreshAll(context)
+            MosaicWidgets.refreshAll(context)
             Thread {
                 try {
                     MosaicRefreshSources.run(context, callbackName)
                 } finally {
                     MosaicRefreshSources.setRefreshing(context, false)
-                    HomeWidgetBridgeHelper.refreshAll(context)
+                    MosaicWidgets.refreshAll(context)
                     pending.finish()
                 }
             }.start()
         }
-    }
-
-    override fun onEnabled(context: Context) {
-        super.onEnabled(context)
-                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-        val intent = android.content.Intent(context, TasksProvider::class.java).apply {
-            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-        }
-        val pendingIntent = android.app.PendingIntent.getBroadcast(context, 0, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        alarmManager.setRepeating(android.app.AlarmManager.RTC, System.currentTimeMillis(), 1800000, pendingIntent)
-        
-    }
-    override fun onDisabled(context: Context) {
-        super.onDisabled(context)
-        // The last widget of this provider is gone: stop the repeating alarm
-        // armed in onEnabled, or it keeps waking the app for nothing. The
-        // PendingIntent must match onEnabled's (same component, action and
-        // request code) for AlarmManager to recognise it.
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-        val intent = android.content.Intent(context, TasksProvider::class.java).apply {
-            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-        }
-        val pendingIntent = android.app.PendingIntent.getBroadcast(context, 0, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        alarmManager.cancel(pendingIntent)
-        pendingIntent.cancel()
     }
 
     /// Inflates [layoutRes] and applies every update this widget declares.

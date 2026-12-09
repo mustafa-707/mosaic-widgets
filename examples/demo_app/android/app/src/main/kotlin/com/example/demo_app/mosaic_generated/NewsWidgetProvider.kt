@@ -15,18 +15,13 @@ class NewsWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
+        MosaicPeriodicUpdates.ensureArmed(context, NewsWidgetProvider::class.java, 900000L)
     }
 
     override fun onReceive(context: Context, intent: android.content.Intent) {
         super.onReceive(context, intent)
-        // The interval alarm carries no widget ids, and super only calls
-        // onUpdate when they are there. Look up the ones that exist now.
-        if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE &&
-            !intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                android.content.ComponentName(context, NewsWidgetProvider::class.java))
-            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+        if (intent.action == MosaicPeriodicUpdates.ACTION) {
+            MosaicWidgets.refresh(context, "NewsWidget")
             return
         }
         if (intent.action == mosaicToggleAction) {
@@ -38,7 +33,7 @@ class NewsWidgetProvider : AppWidgetProvider() {
                 // to bindings immediately.
                 val prefs = context.getSharedPreferences("widget_data", Context.MODE_PRIVATE)
                 prefs.edit().putBoolean(key, !MosaicData.resolveBool(context, key)).apply()
-                HomeWidgetBridgeHelper.refreshAll(context)
+                MosaicWidgets.refreshAll(context)
             }
             return
         }
@@ -53,13 +48,13 @@ class NewsWidgetProvider : AppWidgetProvider() {
             // MActivityIndicator bound to `mosaic_refreshing` appears while the
             // request is in flight, then clear it and redraw with the result.
             MosaicRefreshSources.setRefreshing(context, true)
-            HomeWidgetBridgeHelper.refreshAll(context)
+            MosaicWidgets.refreshAll(context)
             Thread {
                 try {
                     MosaicRefreshSources.run(context, callbackName)
                 } finally {
                     MosaicRefreshSources.setRefreshing(context, false)
-                    HomeWidgetBridgeHelper.refreshAll(context)
+                    MosaicWidgets.refreshAll(context)
                     pending.finish()
                 }
             }.start()
@@ -68,27 +63,14 @@ class NewsWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-        val intent = android.content.Intent(context, NewsWidgetProvider::class.java).apply {
-            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-        }
-        val pendingIntent = android.app.PendingIntent.getBroadcast(context, 0, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        alarmManager.setRepeating(android.app.AlarmManager.RTC, System.currentTimeMillis(), 900000, pendingIntent)
-        
+        MosaicPeriodicUpdates.ensureArmed(context, NewsWidgetProvider::class.java, 900000L)
     }
+
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        // The last widget of this provider is gone: stop the repeating alarm
-        // armed in onEnabled, or it keeps waking the app for nothing. The
-        // PendingIntent must match onEnabled's (same component, action and
-        // request code) for AlarmManager to recognise it.
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-        val intent = android.content.Intent(context, NewsWidgetProvider::class.java).apply {
-            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-        }
-        val pendingIntent = android.app.PendingIntent.getBroadcast(context, 0, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        alarmManager.cancel(pendingIntent)
-        pendingIntent.cancel()
+        // The last widget of this provider is gone: stop the alarm, or it
+        // keeps waking the app for nothing.
+        MosaicPeriodicUpdates.cancel(context, NewsWidgetProvider::class.java)
     }
 
     /// Inflates [layoutRes] and applies every update this widget declares.
@@ -119,7 +101,7 @@ class NewsWidgetProvider : AppWidgetProvider() {
         } else if (!netUrl_hw_netimg_news_image.isNullOrEmpty()) {
             Thread {
                 if (MosaicRefreshSources.cacheImage(context, netUrl_hw_netimg_news_image!!) != null) {
-                    HomeWidgetBridgeHelper.refreshAll(context)
+                    MosaicWidgets.refreshAll(context)
                 }
             }.start()
         }

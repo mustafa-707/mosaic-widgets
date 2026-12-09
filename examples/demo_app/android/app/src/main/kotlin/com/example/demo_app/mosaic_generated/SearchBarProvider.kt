@@ -15,6 +15,7 @@ class SearchBarProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
+        MosaicPeriodicUpdates.cancel(context, SearchBarProvider::class.java)
     }
 
     override fun onReceive(context: Context, intent: android.content.Intent) {
@@ -28,7 +29,7 @@ class SearchBarProvider : AppWidgetProvider() {
                 // to bindings immediately.
                 val prefs = context.getSharedPreferences("widget_data", Context.MODE_PRIVATE)
                 prefs.edit().putBoolean(key, !MosaicData.resolveBool(context, key)).apply()
-                HomeWidgetBridgeHelper.refreshAll(context)
+                MosaicWidgets.refreshAll(context)
             }
             return
         }
@@ -43,22 +44,17 @@ class SearchBarProvider : AppWidgetProvider() {
             // MActivityIndicator bound to `mosaic_refreshing` appears while the
             // request is in flight, then clear it and redraw with the result.
             MosaicRefreshSources.setRefreshing(context, true)
-            HomeWidgetBridgeHelper.refreshAll(context)
+            MosaicWidgets.refreshAll(context)
             Thread {
                 try {
                     MosaicRefreshSources.run(context, callbackName)
                 } finally {
                     MosaicRefreshSources.setRefreshing(context, false)
-                    HomeWidgetBridgeHelper.refreshAll(context)
+                    MosaicWidgets.refreshAll(context)
                     pending.finish()
                 }
             }.start()
         }
-    }
-
-    override fun onEnabled(context: Context) {
-        super.onEnabled(context)
-        
     }
 
     /// Inflates [layoutRes] and applies every update this widget declares.

@@ -160,72 +160,6 @@ object MosaicData {
 ''');
   }
 
-  Future<void> _generateBridgeHelper(String projectRoot) async {
-    final packagePath = config.app.androidPackage.replaceAll('.', '/');
-    final kotlinDir = Directory(
-      p.join(
-        projectRoot,
-        'android',
-        'app',
-        'src',
-        'main',
-        'kotlin',
-        packagePath,
-        'mosaic_generated',
-      ),
-    );
-    if (!kotlinDir.existsSync()) kotlinDir.createSync(recursive: true);
-
-    final file = File(p.join(kotlinDir.path, 'HomeWidgetBridgeHelper.kt'));
-
-    final providerClasses =
-        definitions.map((d) => '${_safeName(d.name)}Provider').toList();
-    final refreshAllLogic = providerClasses
-        .map(
-          (cls) => '''
-        context.sendBroadcast(android.content.Intent(context, $cls::class.java).apply {
-            action = android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE
-            val ids = android.appwidget.AppWidgetManager.getInstance(context)
-                .getAppWidgetIds(android.content.ComponentName(context, $cls::class.java))
-            putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-        })''',
-        )
-        .join('\n');
-
-    final refreshSpecificLogic = definitions.map(
-      (d) {
-        final safeCls = '${_safeName(d.name)}Provider';
-        return '''
-            "${kotlinEscape(d.name)}" -> {
-                context.sendBroadcast(android.content.Intent(context, $safeCls::class.java).apply {
-                    action = android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                    val ids = android.appwidget.AppWidgetManager.getInstance(context)
-                        .getAppWidgetIds(android.content.ComponentName(context, $safeCls::class.java))
-                    putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-                })
-            }''';
-      },
-    ).join('\n');
-
-    await file.writeAsString('''$kotlinSentinel
-package ${config.app.androidPackage}.mosaic_generated
-
-import android.content.Context
-
-object HomeWidgetBridgeHelper {
-    fun refreshAll(context: Context) {
-        $refreshAllLogic
-    }
-
-    fun refresh(context: Context, widgetName: String) {
-        when (widgetName) {
-            $refreshSpecificLogic
-        }
-    }
-}
-''');
-  }
-
   Future<void> _generateRefreshSources(String projectRoot) async {
     final packagePath = config.app.androidPackage.replaceAll('.', '/');
     final kotlinDir = Directory(
@@ -775,15 +709,17 @@ class MosaicPlugin {
 $tvPublishBody
                 }
                 "refreshAll" -> {
-                    HomeWidgetBridgeHelper.refreshAll(context)
+                    MosaicWidgets.refreshAll(context)
                     result.success(null)
                 }
                 "refresh" -> {
                     val widgetName = call.argument<String>("widgetName")
                     if (widgetName == null) {
                         result.error("INVALID_ARGUMENTS", "widgetName is required", null)
+                    } else if (widgetName !in MosaicWidgets.widgetNames) {
+                        result.error("UNKNOWN_WIDGET", "No widget named \\"\$widgetName\\"", null)
                     } else {
-                        HomeWidgetBridgeHelper.refresh(context, widgetName)
+                        MosaicWidgets.refresh(context, widgetName)
                         result.success(null)
                     }
                 }

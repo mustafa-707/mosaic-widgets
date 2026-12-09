@@ -18,10 +18,11 @@
 - [Contributor / agent guide](AGENTS.md): repo layout, build/test/verify commands, conventions.
 
 ## Reference
-- [DSL component reference](DOCS/DSL_REFERENCE.md): every node, style, action, enum.
-- [iOS setup](DOCS/IOS_SETUP.md): Widget Extension, App Group, AppDelegate wiring, Live Activities, accessory families.
-- [Android setup](DOCS/ANDROID_SETUP.md): MainActivity wiring, night colors, RTL, ongoing-notification live activities.
-- [Live Activities & Dynamic Island guide](DOCS/LIVE_ACTIVITIES.md): definition, lifecycle, alerts, push updates.
+- [DSL component reference](docs/DSL_REFERENCE.md): every node, style, action, enum.
+- [iOS setup](docs/IOS_SETUP.md): Widget Extension, App Group, AppDelegate wiring, Live Activities, accessory families.
+- [Android setup](docs/ANDROID_SETUP.md): MainActivity wiring, night colors, RTL, ongoing-notification live activities.
+- [Live Activities & Dynamic Island guide](docs/LIVE_ACTIVITIES.md): definition, lifecycle, alerts, push updates.
+- [Keeping widgets fresh](docs/UPDATES.md): server push (WidgetKit push, FCM + native `MosaicWidgets.refreshAll(context)`), `updateInterval` floors, `refresh:` sources, `MosaicBridge.refresh`/`refreshAll`/`attachLifecycle`, platform limits.
 
 ## Planning
 - [Roadmap](docs/ROADMAP.md): business verticals → components, prioritized catalog.

@@ -129,6 +129,8 @@ gives the provider a proper window for async work and waits for it; an AppIntent
 is expected to finish promptly and its network call may not survive. So the
 button reloads the timeline, and the provider fetches on that path — which means
 the widget also refreshes on system-scheduled reloads, with no tap at all.
+A widget with `params` (`AppIntentConfiguration`, iOS 17+) fetches on the same
+path, in its async `timeline(for:in:)`.
 
 > **If a refresh button seems to do nothing, this is almost always why:** the
 > callback has no `refresh:` entry.
@@ -172,7 +174,9 @@ refresh:
   app and the native fetch store identical raw numbers).
 - If a fetch fails or writes nothing, the intent falls back to the
   pending-callback handoff, so behavior is never worse than before.
-- **iOS only.** On Android the button still defers to the app.
+- On Android the same `refresh:` sources are fetched in the widget process when
+  the button is tapped, also with the app closed. Android's scheduled updates do
+  not fetch them; see [Keeping widgets fresh](UPDATES.md).
 
 ### 5c. In-widget state without launching the app
 
@@ -219,7 +223,8 @@ for (final entry in tokens.entries) {
 ```
 
 Call that on launch and on resume — a token appears only once the widget is
-placed, and may change. Your server then sends:
+placed, and may change. `MosaicBridge.attachLifecycle(onWidgetPushTokens: ...)`
+does both and calls you only when the tokens change. Your server then sends:
 
 ```
 apns-push-type: widgets
@@ -234,8 +239,11 @@ Notes:
   opportunistically — it is not a real-time channel.
 - No token is issued in the simulator; test on a device.
 - **iOS only.** `widgetPushTokens()` returns empty on Android, which has no
-  WidgetKit-style widget push. To refresh an Android widget from a server, push
-  to the app (FCM) and call `MosaicBridge.refreshAll()`.
+  WidgetKit-style widget push. To refresh an Android widget from a server, send
+  an FCM message to the app and, in a native `FirebaseMessagingService`, call
+  the generated `MosaicWidgets.refreshAll(context)`. A Dart background message
+  handler cannot use `MosaicBridge` on Android. The Kotlin snippet and every
+  other update path are in [Keeping widgets fresh](UPDATES.md).
 
 ## 6. Sharing Data from Flutter
 

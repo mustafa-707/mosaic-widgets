@@ -35,7 +35,7 @@ MosaicDefinition buildNews() => MosaicDefinition(
 ```yaml
 # pubspec.yaml
 dependencies:
-  mosaic_widgets: ^0.5.3
+  mosaic_widgets: ^0.6.0
 ```
 
 ```bash
@@ -58,6 +58,10 @@ await MosaicBridge.refreshAll();
 One-time native wiring (an Xcode Widget Extension target, one line in your
 `AppDelegate` / `MainActivity`) is in [iOS Setup](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/IOS_SETUP.md) and
 [Android Setup](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/ANDROID_SETUP.md). `doctor` tells you exactly what is missing.
+
+To refresh on every app resume, call `MosaicBridge.attachLifecycle()` once at
+startup. Server pushes, `updateInterval` and what each OS really allows are in
+[Keeping widgets fresh](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/UPDATES.md).
 
 ## What you get
 
@@ -91,6 +95,7 @@ documented with its limits rather than failing quietly.
 
 **[DSL Reference](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/DSL_REFERENCE.md)** — every node, with its platform notes
 · **[iOS Setup](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/IOS_SETUP.md)** · **[Android Setup](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/ANDROID_SETUP.md)**
+· **[Keeping widgets fresh](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/UPDATES.md)**
 · **[Live Activities](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/LIVE_ACTIVITIES.md)** · **[Roadmap](https://github.com/mustafa-707/mosaic-widgets/blob/main/docs/ROADMAP.md)**
 
 A runnable app using every feature lives in [`examples/demo_app`](https://github.com/mustafa-707/mosaic-widgets/blob/main/examples/demo_app).

@@ -181,6 +181,24 @@ Future<void> main() async {
       'defaultValue': 'a://b'
     },
   );
+  // A configurable (iOS 17+ AppIntent) widget with a bound network image and an
+  // update interval, so its shared fetch/prefetch/retry timeline type-checks
+  // inside the async `timeline(for:in:)` and under its availability gate.
+  final configurable = IRDefinition(
+    name: 'TestCfg',
+    root: IRNode.fromJson({
+      '__type': 'HWColumn',
+      'children': [
+        _text(_bind('city')),
+        {'__type': 'HWNetworkImage', 'url': _bind('city_photo')},
+        {'__type': 'HWNetworkImage', 'url': 'https://cdn.example.com/a.jpg'},
+      ],
+    }),
+    params: [
+      {'key': 'city', 'label': 'City', 'type': 'text', 'defaultValue': 'SF'},
+    ],
+    updateInterval: 900000,
+  );
   final cfg = MosaicConfig.fromJson({
     'app': {
       'bundle_id': 'com.acme.app',
@@ -199,12 +217,24 @@ Future<void> main() async {
           'families': ['systemMedium']
         },
       },
+      {
+        'name': 'TestCfg',
+        'entry': 'TestCfg',
+        'android': {
+          'min_sdk': 21,
+          'sizes': ['medium']
+        },
+        'ios': {
+          'families': ['systemMedium']
+        },
+      },
     ],
   });
 
   final dir = await Directory.systemTemp.createTemp('hw_ios_verify_');
   await Directory(p.join(dir.path, 'ios', 'HomeWidgetExtension'))
       .create(recursive: true);
-  await IosGenerator(config: cfg, definitions: [def]).generate(dir.path);
+  await IosGenerator(config: cfg, definitions: [def, configurable])
+      .generate(dir.path);
   stdout.writeln(p.join(dir.path, 'ios', 'HomeWidgetExtension'));
 }

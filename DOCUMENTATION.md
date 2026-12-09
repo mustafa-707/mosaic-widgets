@@ -30,9 +30,10 @@ dev_dependencies:
 Detailed setup instructions for each platform:
 
 1.  **[General Quickstart](README.md)**
-2.  **[iOS WidgetKit Setup](DOCS/IOS_SETUP.md)**
-3.  **[Android AppWidget Setup](DOCS/ANDROID_SETUP.md)**
-4.  **[DSL Component Reference](DOCS/DSL_REFERENCE.md)**
+2.  **[iOS WidgetKit Setup](docs/IOS_SETUP.md)**
+3.  **[Android AppWidget Setup](docs/ANDROID_SETUP.md)**
+4.  **[DSL Component Reference](docs/DSL_REFERENCE.md)**
+5.  **[Keeping Widgets Fresh](docs/UPDATES.md)**: push, schedules, on-resume refresh and platform limits
 
 ## 🛠️ Typical Workflow
 

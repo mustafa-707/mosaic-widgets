@@ -7,10 +7,10 @@ extension IosWidgetViews on IosGenerator {
   /// ones when declared. Everything the provider loads, refreshes or downloads
   /// has to cover all of them, because the family is only known at render time.
   List<IRNode> _definitionRoots(IRDefinition def) => [
-    def.root,
-    if (def.compactRoot != null) def.compactRoot!,
-    if (def.largeRoot != null) def.largeRoot!,
-  ];
+        def.root,
+        if (def.compactRoot != null) def.compactRoot!,
+        if (def.largeRoot != null) def.largeRoot!,
+      ];
 
   /// Every shared-store key the generated provider must load: the binds of every
   /// tree plus the widget URL's own bind, when it declares one.
@@ -50,8 +50,7 @@ extension IosWidgetViews on IosGenerator {
     final fallbackDescription = configurable
         ? 'This is an auto-generated configurable widget.'
         : 'This is an auto-generated home widget.';
-    final base =
-        '''$configuration { entry in
+    final base = '''$configuration { entry in
             ${def.name}View(entry: entry)
                 .mosaicContainerBackground(.clear)
                 .widgetAccentable()
@@ -101,47 +100,6 @@ struct ${def.name}PushHandler: WidgetPushHandler {
         NSLog("[Mosaic] widget push token for ${def.name}: \\(hex.prefix(8))…")
     }
 }''';
-  }
-
-  /// A Swift array literal of the network-image URLs [def] renders, for the
-  /// provider to prefetch.
-  ///
-  /// Literal URLs are emitted directly; bound ones resolve from stored data at
-  /// runtime, so a URL delivered by a `refresh:` source is downloaded on the
-  /// same pass that fetched it.
-  String _networkImageUrls(IRDefinition def) {
-    final literals = <String>[];
-    final binds = <String>[];
-
-    void walk(Object? value) {
-      if (value is Map) {
-        if (value['__type'] == 'HWNetworkImage') {
-          final url = value['url'];
-          if (url is Map && url['__type'] == 'HWBind') {
-            binds.add(
-              'mosaicStr(loadData()["${swiftEscape(url['key'] as String)}"])',
-            );
-          } else if (url != null) {
-            literals.add('"${swiftEscape(url.toString())}"');
-          }
-        }
-        value.values.forEach(walk);
-      } else if (value is List) {
-        value.forEach(walk);
-      }
-    }
-
-    for (final root in _definitionRoots(def)) {
-      walk(root.toJson());
-    }
-    if (literals.isEmpty && binds.isEmpty) return '[]';
-    // Several trees often bind the same key; a set keeps each URL once.
-    final parts = <String>{
-      ...literals,
-      // Bound URLs may be absent; compactMap drops the nils.
-      ...binds,
-    }.toList();
-    return '[${parts.join(', ')}].compactMap { \$0 }';
   }
 
   /// The widget gallery title for [def] — the config `label` when set,
@@ -206,24 +164,7 @@ struct ${def.name}Provider: TimelineProvider {
         // values render on this pass. Completing first and reloading afterwards
         // would depend on a second reload, which the system may throttle away.
         Task {
-            await MosaicRefreshSources.run(keys: [$keyList])
-            // Network images: download after the refresh, so a URL that arrived
-            // in this same pass is fetched immediately rather than one timeline
-            // later. Cached URLs cost nothing.
-            let imagesReady = await MosaicImageCache.prefetch(${_networkImageUrls(def)})
-            let entry = ${def.name}Entry(date: Date(), data: loadData())
-
-            // A picture that did not arrive in time asks for another pass in a
-            // minute rather than waiting out the whole interval with a placeholder.
-            ${def.updateInterval != null ? '''
-            let interval: TimeInterval = ${def.updateInterval! ~/ 1000}
-            let nextUpdate = Date().addingTimeInterval(imagesReady ? interval : min(interval, 60))
-            let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-            ''' : '''
-            let timeline = Timeline(
-                entries: [entry],
-                policy: imagesReady ? .atEnd : .after(Date().addingTimeInterval(60)))
-            '''}
+${_timelineFetchBody(def, dataExpr: 'loadData()', indent: '            ')}
 
             completion(timeline)
         }
@@ -371,38 +312,27 @@ ${_pushConfiguration(def)}
     final keyList = usedKeys.map((k) => '"${swiftEscape(k)}"').join(', ');
     final params = def.params;
 
-    final paramDecls = params
-        .map((pm) {
-          final key = pm['key'] as String;
-          final type = pm['type'] as String;
-          final label = (pm['label'] as String?) ?? key;
-          final swiftType = _paramSwiftType(type);
-          final def0 = _paramDefaultLiteral(type, pm['defaultValue']);
-          final choices = (pm['choices'] as List?)?.cast<Object?>() ?? const [];
-          final choiceDoc = (type == 'choice' && choices.isNotEmpty)
-              ? '    // choices: ${choices.map((c) => '"${swiftEscape('$c')}"').join(', ')}\n'
-              : '';
-          return '$choiceDoc'
-              '    @Parameter(title: "${swiftEscape(label)}", default: $def0)\n'
-              '    var $key: $swiftType';
-        })
-        .join('\n\n');
+    final paramDecls = params.map((pm) {
+      final key = pm['key'] as String;
+      final type = pm['type'] as String;
+      final label = (pm['label'] as String?) ?? key;
+      final swiftType = _paramSwiftType(type);
+      final def0 = _paramDefaultLiteral(type, pm['defaultValue']);
+      final choices = (pm['choices'] as List?)?.cast<Object?>() ?? const [];
+      final choiceDoc = (type == 'choice' && choices.isNotEmpty)
+          ? '    // choices: ${choices.map((c) => '"${swiftEscape('$c')}"').join(', ')}\n'
+          : '';
+      return '$choiceDoc'
+          '    @Parameter(title: "${swiftEscape(label)}", default: $def0)\n'
+          '    var $key: $swiftType';
+    }).join('\n\n');
 
-    final copyLines = params
-        .map((pm) {
-          final key = pm['key'] as String;
-          final type = pm['type'] as String;
-          final varName = key;
-          return '        data["${swiftEscape(key)}"] = ${_stringifyParam(type, varName)}';
-        })
-        .join('\n');
-
-    final timelinePolicy = def.updateInterval != null
-        ? '''
-        let nextUpdate = Calendar.current.date(byAdding: .second, value: ${def.updateInterval! ~/ 1000}, to: Date())!
-        return Timeline(entries: [entry], policy: .after(nextUpdate))'''
-        : '''
-        return Timeline(entries: [entry], policy: .atEnd)''';
+    final copyLines = params.map((pm) {
+      final key = pm['key'] as String;
+      final type = pm['type'] as String;
+      final varName = key;
+      return '        data["${swiftEscape(key)}"] = ${_stringifyParam(type, varName)}';
+    }).join('\n');
 
     return '''$kGeneratedSentinel
 import SwiftUI
@@ -449,8 +379,10 @@ struct ${def.name}Provider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: ${def.name}ConfigIntent, in context: Context) async -> Timeline<${def.name}Entry> {
-        let entry = ${def.name}Entry(date: Date(), data: mergedData(configuration))
-$timelinePolicy
+        // Same fetch, image prefetch and retry policy as a static widget, so a
+        // configured widget refreshes on push, schedule and app reloads alike.
+${_timelineFetchBody(def, dataExpr: 'mergedData(configuration)', indent: '        ')}
+        return timeline
     }
 
     // The App Group container path, used to resolve relative image file paths.
@@ -555,8 +487,8 @@ ${_pushConfiguration(def, configurable: true)}
   /// is a warning in generated code a developer cannot edit away.
   String _familyEnvironment(IRDefinition def) =>
       def.compactRoot == null && def.largeRoot == null
-      ? '    '
-      : '    @Environment(\\.widgetFamily) private var family\n    ';
+          ? '    '
+          : '    @Environment(\\.widgetFamily) private var family\n    ';
 
   /// The view body: one tree, or a switch on family when a compact variant is
   /// declared.

@@ -18,7 +18,21 @@ name and file if they disagree.
 - `name`: `String` — widget identifier (must match `mosaic.yaml`).
 - `root`: `MNode` — the root component.
 - `width`, `height`: `int` — grid cells.
-- `updateInterval`: `Duration?` — how often the timeline refreshes.
+- `updateInterval`: `Duration?` — how often the widget asks to be redrawn on a
+  schedule. A request, not a guarantee: neither platform honours less than
+  15 minutes, and `build` / `doctor` warn below that.
+  - **iOS:** the timeline's next reload date (`.after(now + interval)`), which
+    WidgetKit treats as a hint within its budget of roughly 40–70 reloads a day.
+    Each reload also fetches the widget's `refresh:` sources, including
+    widgets with `params`.
+    Without it the policy is `.atEnd`.
+  - **Android:** `updatePeriodMillis` (30-minute floor) for 30 minutes or more;
+    below that, an inexact non-waking alarm at the interval, raised to
+    15 minutes if shorter, with `updatePeriodMillis` at 30 minutes as a
+    backstop. A scheduled update redraws from stored values and does not fetch
+    `refresh:` sources.
+  - For fresher data, push or refresh from the app: see
+    [Keeping widgets fresh](UPDATES.md).
 - `previewImage`: `String?`
 - `resizeMode`: `MResizeMode` (`none` | `horizontal` | `vertical` | `both`).
 - `compactRoot`: `MNode?` — an alternate tree for the smallest sizes. **iOS
@@ -446,6 +460,10 @@ await MosaicBridge.refresh("NewsWidget"); // single widget
 await MosaicBridge.refreshAll();           // all widgets
 ```
 
+`MosaicBridge.attachLifecycle()` repeats `refreshAll()` each time the app
+resumes. Server pushes, schedules and the platform limits are in
+[Keeping widgets fresh](UPDATES.md).
+
 ## Actions
 
 Actions are passed to `MButton(action: ...)`:
@@ -482,6 +500,7 @@ params: [
 
 - **MParamType**: `text` · `number` · `toggle` · `choice`.
 - The chosen value lands in the widget's bind namespace under `key`, so `MBind('city')` reads it like any other value.
+- **iOS:** a widget with `params` fetches like any other on every timeline reload (push, schedule, app or button): it runs its `refresh:` sources, prefetches network images and retries in a minute when one is missing, then overlays the configured values. See [Keeping widgets fresh](UPDATES.md).
 
 ## Locale & RTL
 

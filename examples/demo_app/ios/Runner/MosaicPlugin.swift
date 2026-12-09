@@ -177,6 +177,15 @@ public class MosaicPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegat
                 result(Self.badArguments("widgetName is required"))
                 return
             }
+            let widgetKinds: Set<String> = ["ProfileVP", "NewsWidget", "CryptoWidget", "Weather", "SearchBar", "Tasks", "Flashlight", "Memory"]
+            guard widgetKinds.contains(widgetName) else {
+                result(FlutterError(
+                    code: "UNKNOWN_WIDGET",
+                    message: "No widget named \"\(widgetName)\". Known: "
+                        + widgetKinds.sorted().joined(separator: ", "),
+                    details: nil))
+                return
+            }
             if #available(iOS 14.0, *) {
                 WidgetCenter.shared.reloadTimelines(ofKind: widgetName)
             }

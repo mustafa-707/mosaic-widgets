@@ -18,6 +18,7 @@ part 'src/android_widgets.dart';
 part 'src/android_emitters.dart';
 part 'src/android_features.dart';
 part 'src/android_providers.dart';
+part 'src/android_update_paths.dart';
 
 class AndroidGenerator {
   final MosaicConfig config;
@@ -615,7 +616,7 @@ class AndroidGenerator {
     await _writeStrings(resDir);
     await _writeLocalizations(resDir);
 
-    await _generateBridgeHelper(projectRoot);
+    await _generateMosaicWidgets(projectRoot);
     await _generateMosaicData(projectRoot);
   }
 

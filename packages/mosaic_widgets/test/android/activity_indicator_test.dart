@@ -64,7 +64,7 @@ void main() {
       expect(setTrue, lessThan(fetch));
       expect(fetch, lessThan(setFalse));
       expect(kt.substring(setTrue, fetch),
-          contains('HomeWidgetBridgeHelper.refreshAll(context)'));
+          contains('MosaicWidgets.refreshAll(context)'));
     });
 
     test('the flag lives in widget_data, where bindings read it', () async {

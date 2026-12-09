@@ -24,18 +24,17 @@ struct TasksProvider: TimelineProvider {
         // would depend on a second reload, which the system may throttle away.
         Task {
             await MosaicRefreshSources.run(keys: ["due", "global_url", "marker", "tasks", "tasks_count", "title"])
-            // Network images: download after the refresh, so a URL that arrived
-            // in this same pass is fetched immediately rather than one timeline
-            // later. Cached URLs cost nothing.
+            // Network images: download after the refresh, so a URL that arrived in this
+            // same pass is fetched immediately rather than one timeline later. Cached URLs
+            // cost nothing.
             let imagesReady = await MosaicImageCache.prefetch([])
             let entry = TasksEntry(date: Date(), data: loadData())
 
-            // A picture that did not arrive in time asks for another pass in a
-            // minute rather than waiting out the whole interval with a placeholder.
-                        let interval: TimeInterval = 1800
+            // A picture that did not arrive in time asks for another pass in a minute
+            // rather than waiting out the whole interval with a placeholder.
+            let interval: TimeInterval = 1800
             let nextUpdate = Date().addingTimeInterval(imagesReady ? interval : min(interval, 60))
             let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-            
 
             completion(timeline)
         }

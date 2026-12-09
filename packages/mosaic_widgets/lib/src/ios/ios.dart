@@ -19,11 +19,18 @@ part 'src/ios_widgets.dart';
 part 'src/ios_emitters.dart';
 part 'src/ios_controls.dart';
 part 'src/ios_live_activities.dart';
+part 'src/ios_plugin_refresh.dart';
 part 'src/ios_widget_views.dart';
+part 'src/ios_timeline_fetch.dart';
 
 class IosGenerator {
   final MosaicConfig config;
   final List<IRDefinition> definitions;
+
+  /// Every widget name the project declares, including widgets with
+  /// `ios: { enabled: false }`, which [definitions] leaves out. The host
+  /// plugin's `refresh` accepts all of them, as Android does.
+  final List<String> declaredWidgetNames;
 
   /// Live activity IR collected by the widget runner. Plumbed through for a
   /// later wave; the iOS generator does not emit anything from it yet.
@@ -72,7 +79,8 @@ class IosGenerator {
     required List<IRDefinition> definitions,
     this.liveActivities = const [],
     this.controls = const [],
-  }) : definitions = definitions
+  })  : declaredWidgetNames = definitions.map((def) => def.name).toList(),
+        definitions = definitions
             .where((def) => config.widgets
                 .where((w) => w.name == def.name)
                 .every((w) => w.ios.enabled))
@@ -545,17 +553,7 @@ $batteryMembers
                 result([])
             }
 
-        case "refresh":
-            guard let args = call.arguments as? [String: Any],
-                  let widgetName = args["widgetName"] as? String else {
-                result(Self.badArguments("widgetName is required"))
-                return
-            }
-            if #available(iOS 14.0, *) {
-                WidgetCenter.shared.reloadTimelines(ofKind: widgetName)
-            }
-            result(nil)
-
+${emitRefreshCase(declaredWidgetNames)}
         case "refreshAll":
             if #available(iOS 14.0, *) {
                 WidgetCenter.shared.reloadAllTimelines()

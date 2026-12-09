@@ -93,6 +93,32 @@ class MainActivity : FlutterFragmentActivity() {
 > and preserves `saveBool` as a real boolean, which `MosaicData.resolveBool`
 > needs.
 
+### 3b. Redrawing without the Activity (FCM, native code)
+
+The `mosaic_bridge` channel exists only while `MainActivity` has configured an
+engine, so `MosaicBridge` calls from a Dart FCM background handler fail:
+`refresh` and `refreshAll` throw `MosaicBridgeUnavailableException`, the others
+`MissingPluginException`. For server pushes, `mosaic build` also generates
+`MosaicWidgets.kt`, which needs only a `Context`:
+
+```kotlin
+MosaicWidgets.refreshAll(applicationContext)            // every placed widget
+MosaicWidgets.refresh(applicationContext, "NewsWidget") // throws for an undeclared name
+MosaicWidgets.widgetNames                               // the names refresh() accepts
+```
+
+Call it from your `FirebaseMessagingService.onMessageReceived` after storing the
+pushed values. The channel's `refresh` and `refreshAll` use the same code; for
+a name that is not declared, `MosaicBridge.refresh` now fails with
+`PlatformException(code: 'UNKNOWN_WIDGET')`, as it does on iOS.
+
+> **Breaking (0.6.0):** `HomeWidgetBridgeHelper` was
+> replaced by `MosaicWidgets`. `mosaic build` deletes a generated
+> `HomeWidgetBridgeHelper.kt`; host code that called it must call
+> `MosaicWidgets.refresh` / `refreshAll` instead.
+
+The full service, `updateInterval` scheduling and the platform limits are in
+[Keeping widgets fresh](UPDATES.md).
 
 ## 4. Adaptive Colors, RTL & Locale
 
@@ -235,8 +261,12 @@ on API 33+. Below 33 a runtime receiver cannot be made private, so it also
 requires a per-install token (kept in app-private preferences, added by the
 Quick Settings tile) and ignores any broadcast without it.
 
-The repeating alarm used for sub-30-minute `updateInterval`s is armed when the
-first widget is added and cancelled when the last one is removed.
+The repeating alarm used for sub-30-minute `updateInterval`s
+(`MosaicPeriodicUpdates`, never faster than 15 minutes) is inexact and
+non-waking, and is delivered only to the app's own provider with its own
+`MOSAIC_PERIODIC_UPDATE` action. It is armed when the first widget is added,
+re-armed on each widget update if it was lost to a reboot or force stop, and
+cancelled when the last one is removed. See [Keeping widgets fresh](UPDATES.md).
 
 ## 10. Manual Verification
 

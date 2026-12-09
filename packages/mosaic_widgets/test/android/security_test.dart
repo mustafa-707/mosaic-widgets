@@ -42,20 +42,35 @@ void main() {
       final r = await runAndroid([withInterval(60000)]);
       final kt = r.file('$dir/TestWProvider.kt');
       expect(kt, contains('override fun onEnabled'));
-      expect(kt, contains('alarmManager.setRepeating('));
+      expect(
+          kt,
+          contains('MosaicPeriodicUpdates.ensureArmed('
+              'context, TestWProvider::class.java, 900000L)'));
       final disabled = kt.substring(kt.indexOf('override fun onDisabled'));
-      expect(disabled, contains('alarmManager.cancel(pendingIntent)'));
-      // Must rebuild the SAME PendingIntent: request code 0, same component and
-      // action, or AlarmManager cannot match it.
-      expect(disabled, contains('getBroadcast(context, 0, intent'));
-      expect(disabled, contains('ACTION_APPWIDGET_UPDATE'));
+      expect(
+          disabled,
+          contains(
+              'MosaicPeriodicUpdates.cancel(context, TestWProvider::class.java)'));
+      // Arming and cancelling must build the SAME PendingIntent (request code
+      // 0, same component and action) or AlarmManager cannot match it.
+      final helper = r.file('$dir/MosaicWidgets.kt');
+      expect(helper, contains('alarmManager(context).cancel(operation)'));
+      expect(
+          'getBroadcast(\n            context, 0, tick(context, provider)'
+              .allMatches(helper),
+          hasLength(2));
     });
 
     test('no interval means no alarm and no onDisabled', () async {
       final r = await runAndroid([withInterval(null)]);
       final kt = r.file('$dir/TestWProvider.kt');
       expect(kt, isNot(contains('onDisabled')));
-      expect(kt, isNot(contains('AlarmManager')));
+      expect(kt, isNot(contains('ensureArmed')));
+      // Only clears an alarm an earlier build may have left armed.
+      expect(
+          kt,
+          contains(
+              'MosaicPeriodicUpdates.cancel(context, TestWProvider::class.java)'));
     });
 
     test('updatePeriodMillis is untouched', () async {

@@ -1,3 +1,4 @@
+import 'package:mosaic_widgets/src/core/core.dart';
 import 'package:test/test.dart';
 
 import 'support/fixtures.dart';
@@ -102,6 +103,82 @@ void main() {
       expect(swift, isNot(contains('MosaicActivityController.')));
       expect(swift,
           contains('case "startActivity", "updateActivity", "endActivity":'));
+    });
+  });
+
+  group('refresh', () {
+    test('rejects a name that is not a generated widget kind, like Android',
+        () async {
+      Map<String, dynamic> entry(String name) => {
+            'name': name,
+            'entry': name,
+            'android': {
+              'min_sdk': 21,
+              'sizes': ['medium'],
+            },
+            'ios': {
+              'families': ['systemMedium'],
+            },
+          };
+      final r = await runIos(
+        [
+          irDef(text('a'), name: 'Weather'),
+          irDef(text('b'), name: 'News'),
+        ],
+        config: MosaicConfig.fromJson({
+          'app': {
+            'bundle_id': 'com.acme.app',
+            'android_package': 'com.acme.app',
+            'ios_app_group': 'group.com.acme.app.widgets',
+          },
+          'widgets': [entry('Weather'), entry('News')],
+        }),
+      );
+      final swift = readFile(r.file(pluginPath));
+      expect(swift,
+          contains('let widgetKinds: Set<String> = ["Weather", "News"]'));
+      expect(swift, contains('guard widgetKinds.contains(widgetName) else {'));
+      expect(swift, contains('code: "UNKNOWN_WIDGET"'));
+      // The check comes before the reload, so an unknown name reloads nothing.
+      expect(swift.indexOf('code: "UNKNOWN_WIDGET"'),
+          lessThan(swift.indexOf('reloadTimelines(ofKind: widgetName)')));
+    });
+
+    test('accepts an Android-only widget, as Android does', () async {
+      final r = await runIos(
+        [
+          irDef(text('a'), name: 'Weather'),
+          irDef(text('b'), name: 'Tiny'),
+        ],
+        config: MosaicConfig.fromJson({
+          'app': {
+            'bundle_id': 'com.acme.app',
+            'android_package': 'com.acme.app',
+            'ios_app_group': 'group.com.acme.app.widgets',
+          },
+          'widgets': [
+            {'name': 'Weather', 'entry': 'weather'},
+            {
+              'name': 'Tiny',
+              'entry': 'tiny',
+              'ios': {'enabled': false},
+            },
+          ],
+        }),
+      );
+      final swift = readFile(r.file(pluginPath));
+      expect(swift,
+          contains('let widgetKinds: Set<String> = ["Weather", "Tiny"]'));
+      // The extension still only builds the iOS-enabled widget.
+      expect(r.exists('ios/HomeWidgetExtension/Weather.swift'), isTrue);
+      expect(r.exists('ios/HomeWidgetExtension/Tiny.swift'), isFalse);
+    });
+
+    test('still requires widgetName', () async {
+      final r = await runIos([irDef(text('hi'))]);
+      final swift = readFile(r.file(pluginPath));
+      expect(swift,
+          contains('result(Self.badArguments("widgetName is required"))'));
     });
   });
 }

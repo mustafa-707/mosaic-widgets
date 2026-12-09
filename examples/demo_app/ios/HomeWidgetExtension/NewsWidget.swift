@@ -24,18 +24,17 @@ struct NewsWidgetProvider: TimelineProvider {
         // would depend on a second reload, which the system may throttle away.
         Task {
             await MosaicRefreshSources.run(keys: ["global_url", "news_image", "news_source", "news_title", "news_title_2", "news_updated"])
-            // Network images: download after the refresh, so a URL that arrived
-            // in this same pass is fetched immediately rather than one timeline
-            // later. Cached URLs cost nothing.
+            // Network images: download after the refresh, so a URL that arrived in this
+            // same pass is fetched immediately rather than one timeline later. Cached URLs
+            // cost nothing.
             let imagesReady = await MosaicImageCache.prefetch([mosaicStr(loadData()["news_image"])].compactMap { $0 })
             let entry = NewsWidgetEntry(date: Date(), data: loadData())
 
-            // A picture that did not arrive in time asks for another pass in a
-            // minute rather than waiting out the whole interval with a placeholder.
-                        let interval: TimeInterval = 900
+            // A picture that did not arrive in time asks for another pass in a minute
+            // rather than waiting out the whole interval with a placeholder.
+            let interval: TimeInterval = 900
             let nextUpdate = Date().addingTimeInterval(imagesReady ? interval : min(interval, 60))
             let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-            
 
             completion(timeline)
         }

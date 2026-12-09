@@ -142,15 +142,17 @@ class MosaicPlugin {
                     }
                 }
                 "refreshAll" -> {
-                    HomeWidgetBridgeHelper.refreshAll(context)
+                    MosaicWidgets.refreshAll(context)
                     result.success(null)
                 }
                 "refresh" -> {
                     val widgetName = call.argument<String>("widgetName")
                     if (widgetName == null) {
                         result.error("INVALID_ARGUMENTS", "widgetName is required", null)
+                    } else if (widgetName !in MosaicWidgets.widgetNames) {
+                        result.error("UNKNOWN_WIDGET", "No widget named \"$widgetName\"", null)
                     } else {
-                        HomeWidgetBridgeHelper.refresh(context, widgetName)
+                        MosaicWidgets.refresh(context, widgetName)
                         result.success(null)
                     }
                 }

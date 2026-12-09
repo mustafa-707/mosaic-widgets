@@ -24,18 +24,17 @@ struct FlashlightProvider: TimelineProvider {
         // would depend on a second reload, which the system may throttle away.
         Task {
             await MosaicRefreshSources.run(keys: ["global_url", "torch_on"])
-            // Network images: download after the refresh, so a URL that arrived
-            // in this same pass is fetched immediately rather than one timeline
-            // later. Cached URLs cost nothing.
+            // Network images: download after the refresh, so a URL that arrived in this
+            // same pass is fetched immediately rather than one timeline later. Cached URLs
+            // cost nothing.
             let imagesReady = await MosaicImageCache.prefetch([])
             let entry = FlashlightEntry(date: Date(), data: loadData())
 
-            // A picture that did not arrive in time asks for another pass in a
-            // minute rather than waiting out the whole interval with a placeholder.
-                        let timeline = Timeline(
+            // A picture that did not arrive in time asks for another pass in a minute
+            // rather than waiting out the whole interval with a placeholder.
+            let timeline = Timeline(
                 entries: [entry],
                 policy: imagesReady ? .atEnd : .after(Date().addingTimeInterval(60)))
-            
 
             completion(timeline)
         }

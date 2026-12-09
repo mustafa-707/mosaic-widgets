@@ -9,6 +9,7 @@ import 'package:mosaic_widgets/src/android/android.dart';
 import 'package:mosaic_widgets/src/ios/ios.dart';
 import 'package:path/path.dart' as p;
 
+import '../update_interval_check.dart';
 import '../validate.dart';
 
 /// Deletes generated files left behind by a widget that is no longer declared.
@@ -380,6 +381,7 @@ class BuildCommand extends Command {
       ...validateStringKeys(irDefinitions, config),
       ...validateLaunchUrls(irDefinitions, config),
       ...validateControls(controls),
+      ...validateProjectUpdateIntervals(irDefinitions, Directory.current.path),
     ];
     final fatalAssets = assetProblems.where((e) => e.fatal).toList();
     if (fatalAssets.isNotEmpty) {
