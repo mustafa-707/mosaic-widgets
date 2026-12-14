@@ -36,7 +36,7 @@ void main() {
     expect(
         provider(r),
         contains(
-            'buildViews(context, appWidgetManager, appWidgetId, R.layout.hw_testw)'));
+            'buildViews(context, appWidgetManager, appWidgetId, R.layout.hw_testw, bitmaps)'));
     expect(provider(r), isNot(contains('SizeF')));
     expect(r.fileOrNull('android/app/src/main/res/layout/hw_testw_compact.xml'),
         isNull);
@@ -95,7 +95,7 @@ void main() {
         kt,
         contains('private fun buildViews(context: Context, '
             'appWidgetManager: AppWidgetManager, appWidgetId: Int, '
-            'layoutRes: Int): RemoteViews'));
+            'layoutRes: Int, bitmaps: MutableMap<String, android.graphics.Bitmap?>): RemoteViews'));
     expect(kt, contains('RemoteViews(context.packageName, layoutRes)'));
   });
 }

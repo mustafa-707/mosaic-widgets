@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1 - 2026-12-14
+### Fixed
+- Android: a widget with several network images and `compactRoot` /
+  `largeRoot` could crash its receiver with `IllegalArgumentException:
+  RemoteViews for widget update exceeds maximum bitmap memory usage`. On API
+  31+ every size variant set every image, each from a fresh decode (42 bitmaps,
+  ~11.8 MB, for a four-item widget against a ~7 MB limit on a 720p phone). Each
+  image is now set only in the layout that holds it, and each file is decoded
+  once per update and shared across variants. Run `mosaic build` to regenerate
+  the providers.
+
 ## 0.6.0 - 2026-12-09
 ### Breaking
 - Android: the generated `HomeWidgetBridgeHelper` is replaced by `MosaicWidgets`

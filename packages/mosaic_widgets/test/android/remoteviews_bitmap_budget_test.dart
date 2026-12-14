@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:mosaic_widgets/src/core/core.dart';
 import 'support/fixtures.dart';
 import 'support/gen_harness.dart';
 
@@ -39,6 +40,61 @@ void main() {
         irDef({'__type': 'HWNetworkImage', 'url': bind('photo')})
       ]);
       expect(provider(r), contains('?.let { views.setImageViewBitmap'));
+    });
+
+    // A four-offer widget with compact, root and large trees set all 14 of its
+    // images on all three API 31+ size variants, each from a fresh decode: 42
+    // bitmaps, ~11.8 MB, against a ~7 MB system limit on a 720p phone. The
+    // update was rejected and the widget's receiver crashed.
+    IRDefinition sized() {
+      IRNode tree(List<String> keys) => IRNode.fromJson({
+            '__type': 'HWColumn',
+            'children': [
+              for (final k in keys) {'__type': 'HWNetworkImage', 'url': bind(k)}
+            ],
+          });
+      return IRDefinition(
+        name: 'TestW',
+        root: tree(['a', 'b']),
+        compactRoot: tree(['a']),
+        largeRoot: tree(['a', 'b', 'c']),
+        width: 4,
+        height: 2,
+      );
+    }
+
+    test('each image is set only while building the layout holding it',
+        () async {
+      final kt = provider(await runAndroid([sized()]));
+      final gates = RegExp(r'if \(layoutRes == R\.layout\.(\w+)\) \{\s*'
+              r'val netUrl_\w+ = MosaicData\.resolveString\(context, "(\w)"\)')
+          .allMatches(kt)
+          .map((m) => '${m[1]}:${m[2]}')
+          .toList();
+      expect(
+          gates,
+          unorderedEquals([
+            'hw_testw:a',
+            'hw_testw:b',
+            'hw_testw_compact:a',
+            'hw_testw_large:a',
+            'hw_testw_large:b',
+            'hw_testw_large:c',
+          ]));
+    });
+
+    test('a file is decoded once per update and shared by every variant',
+        () async {
+      final kt = provider(await runAndroid([sized()]));
+      expect(
+          kt,
+          contains(
+              'val bitmaps = HashMap<String, android.graphics.Bitmap?>()'));
+      expect(kt, contains('bitmaps.getOrPut('));
+      // Every size variant gets the same map, so the same instance.
+      expect(
+          RegExp(r'buildViews\([^)]*R\.layout\.\w+\)').hasMatch(kt), isFalse);
+      expect(RegExp(r'buildViews\([^)]*, bitmaps\)').allMatches(kt).length, 4);
     });
   });
 

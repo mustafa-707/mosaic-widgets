@@ -280,14 +280,21 @@ class AndroidGenerator {
   /// generation of the shared `MosaicListService.kt`.
   bool _anyListView = false;
 
-  /// Network images in the CURRENT definition: view id → (key, isBind). The
-  /// provider loads each from the disk cache at update time.
-  final List<({String viewId, String key, bool isBind})> _networkImages = [];
+  /// Layout resource name (`hw_<name>`, `hw_<name>_compact`, ...) of the tree
+  /// being rendered, so per-tree state can be tied to the layout holding it.
+  String _currentLayout = '';
+
+  /// Network images in the CURRENT definition: view id → (key, isBind) and the
+  /// layout that holds the view. The provider loads each from the disk cache
+  /// at update time, only while building that layout.
+  final List<({String viewId, String key, bool isBind, String layout})>
+      _networkImages = [];
 
   /// Records a network image for the provider to populate.
   void registerNetworkImage(String viewId, String key, {required bool isBind}) {
     if (_networkImages.any((e) => e.viewId == viewId)) return;
-    _networkImages.add((viewId: viewId, key: key, isBind: isBind));
+    _networkImages.add(
+        (viewId: viewId, key: key, isBind: isBind, layout: _currentLayout));
   }
 
   /// Bound views to update at render: the concrete view id, its stored key and
@@ -522,6 +529,7 @@ class AndroidGenerator {
       _pendingItemLayouts.clear();
       _currentSafeName = safe.toLowerCase();
 
+      _currentLayout = layoutName;
       final layoutXml = _generateLayoutXml(
         def.root,
         usedBinds,
@@ -542,6 +550,7 @@ class AndroidGenerator {
       // does not throw. So each tree quietly receives only the calls that name
       // views it actually contains.
       if (def.compactRoot != null) {
+        _currentLayout = '${layoutName}_compact';
         final compactXml = _generateLayoutXml(
           def.compactRoot!,
           usedBinds,
@@ -557,6 +566,7 @@ class AndroidGenerator {
       // A third tree for the large sizes, in its own layout file and generated
       // the same way as the compact one.
       if (def.largeRoot != null) {
+        _currentLayout = '${layoutName}_large';
         final largeXml = _generateLayoutXml(
           def.largeRoot!,
           usedBinds,
@@ -655,6 +665,7 @@ class AndroidGenerator {
       _textFormats.clear();
 
       final node = IRNode.fromJson((lockScreen as Map).cast<String, dynamic>());
+      _currentLayout = layoutName;
       final layoutXml = _generateLayoutXml(
         node,
         usedBinds,

@@ -158,22 +158,34 @@ extension AndroidProviderEmitters on AndroidGenerator {
     // Network images: show whatever is already cached, then download anything
     // missing on a background thread and ask for another update. Downloading
     // inline would block the main thread and stall the widget update.
+    //
+    // Every bitmap counts against the system's RemoteViews bitmap budget
+    // (1.5 screens of ARGB, ~7 MB on a 720x1612 phone), and on API 31+ all
+    // size variants travel in one update. So each image is set only while
+    // building the layout that holds its view, and each file is decoded once
+    // per update into `bitmaps`, one instance serving every view and variant
+    // that shows it. Setting every image on every variant from a fresh decode
+    // put 42 bitmaps (~11.8 MB) in a four-item widget's update, and the system
+    // rejected it with IllegalArgumentException.
     final networkImageLogic = _networkImages.map((img) {
       final urlExpr = img.isBind
           ? 'MosaicData.resolveString(context, "${kotlinEscape(img.key)}")'
           : '"${kotlinEscape(img.key)}"';
       return '''
-        val netUrl_${img.viewId} = $urlExpr
-        val netFile_${img.viewId} = MosaicRefreshSources.cachedImage(context, netUrl_${img.viewId})
-        if (netFile_${img.viewId} != null) {
-            MosaicRefreshSources.decodeSampled(netFile_${img.viewId}.absolutePath)
-                ?.let { views.setImageViewBitmap(R.id.${img.viewId}, it) }
-        } else if (!netUrl_${img.viewId}.isNullOrEmpty()) {
-            Thread {
-                if (MosaicRefreshSources.cacheImage(context, netUrl_${img.viewId}!!) != null) {
-                    MosaicWidgets.refreshAll(context)
-                }
-            }.start()
+        if (layoutRes == R.layout.${img.layout}) {
+            val netUrl_${img.viewId} = $urlExpr
+            val netFile_${img.viewId} = MosaicRefreshSources.cachedImage(context, netUrl_${img.viewId})
+            if (netFile_${img.viewId} != null) {
+                bitmaps.getOrPut(netFile_${img.viewId}.absolutePath) {
+                    MosaicRefreshSources.decodeSampled(netFile_${img.viewId}.absolutePath)
+                }?.let { views.setImageViewBitmap(R.id.${img.viewId}, it) }
+            } else if (!netUrl_${img.viewId}.isNullOrEmpty()) {
+                Thread {
+                    if (MosaicRefreshSources.cacheImage(context, netUrl_${img.viewId}!!) != null) {
+                        MosaicWidgets.refreshAll(context)
+                    }
+                }.start()
+            }
         }''';
     }).join('\n');
 
@@ -470,7 +482,7 @@ $fillBlock                canvas.drawPath(path, paint)
     // the declared width, so it never shares a key with the root's entry.
     final largeH = minH + 140;
     String entry(num w, num h, String layout) =>
-        'android.util.SizeF(${w}f, ${h}f) to buildViews(context, appWidgetManager, appWidgetId, $layout)';
+        'android.util.SizeF(${w}f, ${h}f) to buildViews(context, appWidgetManager, appWidgetId, $layout, bitmaps)';
     final hasCompact = def.compactRoot != null;
     final hasLarge = def.largeRoot != null;
     final entries = <String>[
@@ -480,13 +492,13 @@ $fillBlock                canvas.drawPath(path, paint)
       if (hasLarge) entry(minW, largeH, '${layoutRes}_large'),
     ];
     final rootViewsExpr = entries.isEmpty
-        ? 'buildViews(context, appWidgetManager, appWidgetId, $layoutRes)'
+        ? 'buildViews(context, appWidgetManager, appWidgetId, $layoutRes, bitmaps)'
         : '''if (android.os.Build.VERSION.SDK_INT >= 31) {
             RemoteViews(mapOf(
                 ${entries.join(',\n                ')}
             ))
         } else {
-            buildViews(context, appWidgetManager, appWidgetId, $layoutRes)
+            buildViews(context, appWidgetManager, appWidgetId, $layoutRes, bitmaps)
         }''';
 
     await file.writeAsString('''$kotlinSentinel
@@ -551,7 +563,7 @@ ${_periodicUpdateMembers(def, className)}
     ///
     /// Actions naming a view the layout does not contain are skipped by
     /// RemoteViews itself, so one set of calls serves every size variant.
-    private fun buildViews(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, layoutRes: Int): RemoteViews {
+    private fun buildViews(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, layoutRes: Int, bitmaps: MutableMap<String, android.graphics.Bitmap?>): RemoteViews {
         val prefs = context.getSharedPreferences("widget_data", Context.MODE_PRIVATE)
         val views = RemoteViews(context.packageName, layoutRes)
 
@@ -575,6 +587,8 @@ ${_periodicUpdateMembers(def, className)}
         // Refresh native device metrics first, so bindings below read current
         // values rather than whatever the app last stored.
         MosaicDevice.populate(context)
+        // One decode per image file, shared by every size variant of this update.
+        val bitmaps = HashMap<String, android.graphics.Bitmap?>()
         val views = $rootViewsExpr
 
         appWidgetManager.updateAppWidget(appWidgetId, views)
