@@ -377,12 +377,18 @@ $table
                 android.util.Log.w(TAG, "Image fetch failed HTTP \$code: \$url")
                 return false
             }
-            connection.inputStream.use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
+            // Written beside the target and renamed, so a concurrent update
+            // never sees a half-written image.
+            val partial = java.io.File.createTempFile("download", ".part", target.parentFile)
+            try {
+                connection.inputStream.use { input ->
+                    partial.outputStream().use { output -> input.copyTo(output) }
+                }
+                return partial.renameTo(target)
+            } finally {
+                partial.delete()
             }
-            return true
         } catch (e: Exception) {
-            target.delete()
             // Names the actual cause: a cleartext block surfaces here as a
             // SecurityException/IOException that is otherwise invisible.
             android.util.Log.w(TAG, "Image fetch failed for \$url: \${e.javaClass.simpleName}: \${e.message}")
@@ -427,7 +433,18 @@ $table
         return Pair(w, h)
     }
 
-    /// Decodes [file] downsampled to fit within [maxPx] on its longest side.
+    /// Bytes one image view may use. The system allows a widget 1.5 screens of
+    /// ARGB; this spends at most two thirds of that, and divides by every view
+    /// that takes an image without relying on shared bitmaps counting once.
+    fun bitmapAllowance(context: Context, imageViews: Int): Int {
+        val metrics = context.resources.displayMetrics
+        return (metrics.widthPixels.toLong() * metrics.heightPixels * 4 / imageViews)
+            .coerceAtMost(Int.MAX_VALUE.toLong())
+            .toInt()
+    }
+
+    /// Decodes [file] downsampled to fit within [maxPx] on its longest side
+    /// and [maxBytes] in memory.
     ///
     /// RemoteViews are delivered over a Binder transaction with a hard size
     /// limit, and a full-resolution photo blows straight through it: a 4 MB JPEG
@@ -437,21 +454,34 @@ $table
     ///
     /// A widget thumbnail is at most a couple of hundred pixels, so sampling
     /// down costs nothing visible and keeps the payload well inside the budget.
-    fun decodeSampled(path: String, maxPx: Int = 320): android.graphics.Bitmap? {
+    fun decodeSampled(path: String, maxBytes: Int, maxPx: Int = 320): android.graphics.Bitmap? {
         return try {
             val bounds = android.graphics.BitmapFactory.Options().apply {
                 inJustDecodeBounds = true
             }
             android.graphics.BitmapFactory.decodeFile(path, bounds)
             val longest = maxOf(bounds.outWidth, bounds.outHeight)
+            // Without bounds there is no sample size, and decoding anyway would
+            // load the image at full resolution.
+            if (longest <= 0) return null
             var sample = 1
             // inSampleSize must be a power of two; anything else is rounded
             // down by the decoder anyway.
             while (longest / sample > maxPx) sample *= 2
-            android.graphics.BitmapFactory.decodeFile(
+            var bitmap = android.graphics.BitmapFactory.decodeFile(
                 path,
                 android.graphics.BitmapFactory.Options().apply { inSampleSize = sample },
-            )
+            ) ?: return null
+            // Measured rather than predicted: size and pixel format both vary.
+            while (bitmap.allocationByteCount > maxBytes && bitmap.width > 1 && bitmap.height > 1) {
+                bitmap = android.graphics.Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * 3 / 4).coerceAtLeast(1),
+                    (bitmap.height * 3 / 4).coerceAtLeast(1),
+                    true,
+                )
+            }
+            bitmap
         } catch (e: Exception) {
             android.util.Log.w(TAG, "Could not decode image \$path: \${e.message}")
             null

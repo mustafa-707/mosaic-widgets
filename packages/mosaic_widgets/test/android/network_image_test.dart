@@ -74,7 +74,7 @@ void main() {
     expect(kt, contains('java.io.File(context.filesDir, "mosaic_images")'));
     expect(kt, contains('kotlin.math.abs(url.hashCode())'));
     // A failed download must not leave a truncated file behind.
-    expect(kt, contains('target.delete()'));
+    expect(kt, contains('partial.delete()'));
   });
 
   test('the ImageView is inflatable by RemoteViews', () async {

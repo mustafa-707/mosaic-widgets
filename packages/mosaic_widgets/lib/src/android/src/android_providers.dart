@@ -177,7 +177,10 @@ extension AndroidProviderEmitters on AndroidGenerator {
             val netFile_${img.viewId} = MosaicRefreshSources.cachedImage(context, netUrl_${img.viewId})
             if (netFile_${img.viewId} != null) {
                 bitmaps.getOrPut(netFile_${img.viewId}.absolutePath) {
-                    MosaicRefreshSources.decodeSampled(netFile_${img.viewId}.absolutePath)
+                    MosaicRefreshSources.decodeSampled(
+                        netFile_${img.viewId}.absolutePath,
+                        MosaicRefreshSources.bitmapAllowance(context, ${_networkImages.length}),
+                    )
                 }?.let { views.setImageViewBitmap(R.id.${img.viewId}, it) }
             } else if (!netUrl_${img.viewId}.isNullOrEmpty()) {
                 Thread {
@@ -591,7 +594,13 @@ ${_periodicUpdateMembers(def, className)}
         val bitmaps = HashMap<String, android.graphics.Bitmap?>()
         val views = $rootViewsExpr
 
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+        try {
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        } catch (e: IllegalArgumentException) {
+            // A rejected update leaves the previous content on screen; letting
+            // it escape would crash the whole app process.
+            android.util.Log.e("Mosaic", "Widget update rejected", e)
+        }
     }
 }
 ''');

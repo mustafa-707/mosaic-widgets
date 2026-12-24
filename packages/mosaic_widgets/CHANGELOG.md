@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2 - 2026-12-24
+### Fixed
+- Android: widgets with network images could still exceed the RemoteViews
+  bitmap limit. Each image view now gets a share of a budget derived from the
+  screen size, checked against the decoded byte count; an image whose bounds
+  cannot be read is skipped instead of decoded at full size; downloads are
+  published only when complete; and a rejected update is logged instead of
+  crashing the receiver. Run `mosaic build` to regenerate the providers.
+
 ## 0.6.1 - 2026-12-14
 ### Fixed
 - Android: a widget with several network images and `compactRoot` /

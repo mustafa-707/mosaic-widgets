@@ -98,6 +98,47 @@ void main() {
     });
   });
 
+  group('measured budget', () {
+    IRDefinition two() => irDef({
+          '__type': 'HWColumn',
+          'children': [
+            {'__type': 'HWNetworkImage', 'url': bind('a')},
+            {'__type': 'HWNetworkImage', 'url': bind('b')},
+          ],
+        });
+
+    test('each image gets a share of the screen budget, counted per view',
+        () async {
+      final r = await runAndroid([two()]);
+      expect(core(r), contains('widthPixels'));
+      expect(core(r), contains('* 4 / imageViews'));
+      expect(provider(r), contains('bitmapAllowance(context, 2)'));
+    });
+
+    test('the decoded byte count is checked, not assumed', () async {
+      final r = await runAndroid([two()]);
+      expect(core(r), contains('allocationByteCount > maxBytes'));
+      expect(core(r), contains('createScaledBitmap'));
+    });
+
+    test('unreadable bounds never fall through to a full-size decode',
+        () async {
+      final r = await runAndroid([two()]);
+      expect(core(r), contains('if (longest <= 0) return null'));
+    });
+
+    test('a download is published only when complete', () async {
+      final r = await runAndroid([two()]);
+      expect(core(r), contains('partial.renameTo(target)'));
+      expect(core(r), isNot(contains('target.outputStream()')));
+    });
+
+    test('a rejected update does not crash the receiver', () async {
+      final r = await runAndroid([two()]);
+      expect(provider(r), contains('catch (e: IllegalArgumentException)'));
+    });
+  });
+
   group('charts', () {
     test('both chart kinds go through the clamped size helper', () async {
       // dp * 3 unclamped is ~5.8 MB on a 5x5 tile — the same failure, waiting.
