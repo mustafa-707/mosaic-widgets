@@ -6,8 +6,7 @@ import 'support/gen_harness.dart';
 /// slot, as it does on iOS. Left `wrap_content` it shrank to its content and a
 /// cover photo rendered as a thumbnail in the corner.
 void main() {
-  Map<String, dynamic> box() =>
-      {
+  Map<String, dynamic> box() => {
         '__type': 'HWContainer',
         'radius': 7.0,
         'background': {'hex': '#FF000000'},
@@ -23,8 +22,7 @@ void main() {
         'children': [child],
       };
 
-  Future<String> layout(Map<String, dynamic> root) async =>
-      (await runAndroid([
+  Future<String> layout(Map<String, dynamic> root) async => (await runAndroid([
         irDef({'__type': 'HWContainer', 'child': root})
       ]))
           .file('android/app/src/main/res/layout/hw_testw.xml');
@@ -72,8 +70,7 @@ void main() {
 
   test('a plain row, or a stretched row in a column, still wraps', () async {
     expect(rowHeight(await layout(line('HWRow', text('a')))), 'wrap_content');
-    final nested =
-        line('HWColumn', line('HWRow', text('a'), cross: 'stretch'));
+    final nested = line('HWColumn', line('HWRow', text('a'), cross: 'stretch'));
     expect(rowHeight(await layout(nested)), 'wrap_content');
   });
 }

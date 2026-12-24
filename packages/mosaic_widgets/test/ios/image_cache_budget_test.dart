@@ -4,20 +4,22 @@ import 'package:test/test.dart';
 import 'support/gen_harness.dart';
 
 IRDefinition _def({int? minutes}) => IRDefinition(
-  name: 'TestW',
-  root: IRNode.fromJson({
-    '__type': 'HWNetworkImage',
-    'url': {'__type': 'HWBind', 'key': 'img'},
-    'fit': 'cover',
-    'circle': false,
-    'accentedMode': 'fullColor',
-  }),
-  updateInterval: minutes == null ? null : minutes * 60 * 1000,
-  resizeMode: 'both',
-);
+      name: 'TestW',
+      root: IRNode.fromJson({
+        '__type': 'HWNetworkImage',
+        'url': {'__type': 'HWBind', 'key': 'img'},
+        'fit': 'cover',
+        'circle': false,
+        'accentedMode': 'fullColor',
+      }),
+      updateInterval: minutes == null ? null : minutes * 60 * 1000,
+      resizeMode: 'both',
+    );
 
 void main() {
-  test('a cached picture is scaled down so the extension stays under its memory limit', () async {
+  test(
+      'a cached picture is scaled down so the extension stays under its memory limit',
+      () async {
     final r = await runIos([_def()]);
     final core = readFile(
       r.file('ios/HomeWidgetExtension/HomeWidgetCore.swift'),

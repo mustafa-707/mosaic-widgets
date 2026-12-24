@@ -118,26 +118,24 @@ struct MosaicCallbackIntent: AppIntent {
   /// intents above compile unconditionally.
   Future<void> _generateRefreshSources(Directory iosDir) async {
     final entries = config.refresh.entries.map((e) {
-      final sources = e.value
-          .map((source) {
-            final headers = source.headers.entries
-                .map(
-                  (h) => '"${swiftEscape(h.key)}": "${swiftEscape(h.value)}"',
-                )
-                .join(', ');
-            final map = source.map.entries
-                .map(
-                  (m) => '"${swiftEscape(m.key)}": "${swiftEscape(m.value)}"',
-                )
-                .join(', ');
-            return '''            MosaicRefreshSource(
+      final sources = e.value.map((source) {
+        final headers = source.headers.entries
+            .map(
+              (h) => '"${swiftEscape(h.key)}": "${swiftEscape(h.value)}"',
+            )
+            .join(', ');
+        final map = source.map.entries
+            .map(
+              (m) => '"${swiftEscape(m.key)}": "${swiftEscape(m.value)}"',
+            )
+            .join(', ');
+        return '''            MosaicRefreshSource(
                 url: "${swiftEscape(source.url)}",
                 method: "${swiftEscape(source.method)}",
                 headers: [${headers.isEmpty ? ':' : headers}],
                 map: [${map.isEmpty ? ':' : map}]
             ),''';
-          })
-          .join('\n');
+      }).join('\n');
       return '''        "${swiftEscape(e.key)}": [
 $sources
         ],''';
@@ -405,14 +403,11 @@ ${lines.join('\n')}
     for (final def in definitions) {
       metrics.addAll(deviceMetricsIn(def.root.toJson(), platform: 'ios'));
     }
-    final needsBattery =
-        metrics.contains(MosaicDeviceMetric.batteryLevel) ||
+    final needsBattery = metrics.contains(MosaicDeviceMetric.batteryLevel) ||
         metrics.contains(MosaicDeviceMetric.batteryCharging);
-    final needsStorage =
-        metrics.contains(MosaicDeviceMetric.storageFreeGb) ||
+    final needsStorage = metrics.contains(MosaicDeviceMetric.storageFreeGb) ||
         metrics.contains(MosaicDeviceMetric.storageUsedPercent);
-    final needsMemory =
-        metrics.contains(MosaicDeviceMetric.memoryFreeMb) ||
+    final needsMemory = metrics.contains(MosaicDeviceMetric.memoryFreeMb) ||
         metrics.contains(MosaicDeviceMetric.memoryTotalMb) ||
         metrics.contains(MosaicDeviceMetric.memoryUsedPercent);
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3 - 2026-12-24
+### Changed
+- Source formatted with the current Dart formatter.
+
 ## 0.6.2 - 2026-12-24
 ### Fixed
 - Android: widgets with network images could still exceed the RemoteViews
